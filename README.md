@@ -1,14 +1,19 @@
 # EnternS LeadHub
 
-Internal workspace for EnternS lead management, follow-ups, client projects, team operations, and finance workflows.
+Next.js App Router + TypeScript workspace for EnternS, using Supabase Auth and PostgreSQL through the Supabase client.
 
-## Application
+## Local setup
 
-The application is being prepared with Next.js, TypeScript, and Supabase.
+1. Use Node.js 20.9+.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env.local` and set the Supabase project URL and publishable key.
+4. Run `npm run dev`.
 
-## Implementation requirements
+## Current implementation
 
-- Preserve the existing Supabase schema and row-level security policies.
-- Enforce role-specific access for Admin, Salesperson, Artist, and HR.
-- Keep financial records and audit history immutable.
-- Record actual client receipts and payouts separately from sales advances.
+- EnternS brand shell and responsive dashboard based on the supplied staging preview and brand guide.
+- Supabase email/password authentication and active-profile lookup.
+- Dashboard counts and latest leads, projects, and salesperson follow-ups are queried from PostgreSQL through Supabase and remain subject to database RLS.
+- Role-specific navigation for Admin, Salesperson, Artist, and HR.
+
+This is the dashboard foundation, not the full LeadHub feature set. Finance totals and write actions are intentionally not exposed until their existing protected database RPCs and audit rules are wired and verified. Never add a service-role key to browser environment variables.
