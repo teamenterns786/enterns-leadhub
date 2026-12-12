@@ -1,19 +1,18 @@
 # EnternS LeadHub
 
-Next.js App Router + TypeScript workspace for EnternS, using Supabase Auth and PostgreSQL through the Supabase client.
+Next.js App Router + TypeScript workspace for EnternS, styled from the supplied staging HTML and brand guide.
 
-## Local setup
+## Connected services
+- Supabase Auth uses Employee ID mapped to the existing `@enterns.internal` email convention.
+- PostgreSQL reads use the signed-in user's Supabase session and existing RLS policies.
+- Vercel project environment contains only the Supabase URL and publishable key. Never put service-role or secret keys in NEXT_PUBLIC variables.
 
-1. Use Node.js 20.9+.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and set the Supabase project URL and publishable key.
-4. Run `npm run dev`.
+## Implemented in this iteration
+- Responsive branded shell, role-based navigation, login/logout, profile lookup.
+- Live dashboard counts and scoped lead/project/follow-up reads.
+- Lead creation using the existing `public.leads` schema.
+- Follow-up completion, employees/teams/notifications/audit/profile read views.
+- Finance pages are deliberately read/write limited until protected RPCs and ledger views are verified.
 
-## Current implementation
-
-- EnternS brand shell and responsive dashboard based on the supplied staging preview and brand guide.
-- Supabase email/password authentication and active-profile lookup.
-- Dashboard counts and latest leads, projects, and salesperson follow-ups are queried from PostgreSQL through Supabase and remain subject to database RLS.
-- Role-specific navigation for Admin, Salesperson, Artist, and HR.
-
-This is the dashboard foundation, not the full LeadHub feature set. Finance totals and write actions are intentionally not exposed until their existing protected database RPCs and audit rules are wired and verified. Never add a service-role key to browser environment variables.
+## Remaining work
+The provided guide describes additional workflows including lead activity history, duplicate checking, reassignment, deal conversion, artist assignment/progress, commission versioning and approval, client receipts, payouts, team membership, file permissions, project chat, ratings, leaderboards, reports, templates, and settings. These must be implemented against verified database functions and RLS policies before enabling financial or privileged mutations. AI assistant is later scope per the guide.
