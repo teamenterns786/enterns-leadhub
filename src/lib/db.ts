@@ -8,14 +8,12 @@ declare global {
 }
 
 function createPool(): Pool {
-  const host = process.env.MYSQL_HOST;
-  const user = process.env.MYSQL_USER;
-  const database = process.env.MYSQL_DATABASE;
-  const password = process.env.MYSQL_PASSWORD;
-
-  if (!host || !user || !database || !password) {
-    throw new Error("MySQL is not configured. Set MYSQL_HOST, MYSQL_USER, MYSQL_DATABASE and MYSQL_PASSWORD.");
-  }
+  // Do not fail during Next.js build-time module evaluation. Missing credentials
+  // are reported by the database health check when a request actually connects.
+  const host = process.env.MYSQL_HOST || "127.0.0.1";
+  const user = process.env.MYSQL_USER || "root";
+  const database = process.env.MYSQL_DATABASE || "enterns";
+  const password = process.env.MYSQL_PASSWORD || "";
 
   const options: PoolOptions = {
     host,
