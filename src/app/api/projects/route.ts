@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- mysql2 rows are runtime-shaped; route inputs are validated before use. */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser, hasRole } from "@/lib/auth";
