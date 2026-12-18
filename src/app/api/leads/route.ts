@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
+import type { ResultSetHeader } from "mysql2";
 import { getCurrentUser, hasRole } from "@/lib/auth";
 export const runtime = "nodejs";
 const fail = (message: string, status: number) => NextResponse.json({ error: message }, { status });
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [result] = await conn.execute<any>(`INSERT INTO leads (lead_code,title,contact_name,email,phone,website,location,service,source,status,priority,client_deadline,client_requirements,research_notes,price_asked,negotiated_price,final_deal_price,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [code,title,contact,b.email||null,b.phone||null,b.website||null,b.location||null,b.service||null,b.source||null,status,priority,b.client_deadline||null,b.client_requirements||b.requirements||null,b.research_notes||null,b.price_asked??b.asked_price??null,b.negotiated_price??null,b.final_deal_price??b.final_price??null,user.id]);
+    const [result] = await conn.execute<ResultSetHeader>(`INSERT INTO leads (lead_code,title,contact_name,email,phone,website,location,service,source,status,priority,client_deadline,client_requirements,research_notes,price_asked,negotiated_price,final_deal_price,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [code,title,contact,b.email||null,b.phone||null,b.website||null,b.location||null,b.service||null,b.source||null,status,priority,b.client_deadline||null,b.client_requirements||b.requirements||null,b.research_notes||null,b.price_asked??b.asked_price??null,b.negotiated_price??null,b.final_deal_price??b.final_price??null,user.id]);
     await conn.execute("INSERT INTO lead_status_history (lead_id,old_status,new_status,changed_by,note) VALUES (?,NULL,?,?,?)", [result.insertId,status,user.id,"Lead created"]);
     if (hasRole(user, ["admin"]) && b.assigned_to) {
       await conn.execute("INSERT INTO lead_assignments (lead_id,salesperson_id,assigned_by,is_current) VALUES (?,?,?,1)", [result.insertId,Number(b.assigned_to),user.id]);
