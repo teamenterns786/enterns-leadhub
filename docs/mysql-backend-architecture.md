@@ -11,7 +11,7 @@
 ## Database migration
 Initial schema: `database/migrations/001_initial_schema.sql`.
 
-Apply this only to a fresh staging database after checking that the Hostinger MySQL version supports InnoDB, JSON columns, and CHECK constraints. The schema uses DECIMAL for money, foreign keys, indexes, soft-delete fields where appropriate, and UTC timestamps.
+Apply this only to a fresh staging database after checking that the Hostinger MySQL version supports InnoDB, JSON columns, and CHECK constraints. The schema uses DECIMAL for money, foreign keys, indexes, soft-delete fields where appropriate, and UTC timestamps.\n\nA checksum-tracked migration runner is available at `scripts/migrate.mjs`. It acquires a MySQL advisory lock, applies numbered SQL files in order, records checksums in `schema_migrations`, skips already-applied files, and refuses to run an edited migration. Run locally after creating `.env.local` from `.env.example` and entering the staging database credentials:\n\n```bash\nnode --env-file=.env.local scripts/migrate.mjs\n```\n\nDo not run the migration until the target database has been backed up and confirmed to be a new staging database. The runner executes SQL statements individually; current migrations must not contain stored procedures or `DELIMITER` blocks.
 
 ## Important business rules not yet finalized
 1. Lead conversion: create a project automatically or require Admin review first.
@@ -40,7 +40,7 @@ Apply this only to a fresh staging database after checking that the Hostinger My
 6. Add tests for role access, finance calculations, workflow transitions, and CRUD.
 7. Verify Hostinger Node.js/Next.js runtime support for the exact plan before production deployment.
 
-## Apply via phpMyAdmin
+## Apply via phpMyAdmin (manual alternative)
 1. Create a NEW database and database user in Hostinger hPanel.
 2. Open phpMyAdmin for that database.
 3. Select the database, choose Import, and upload the SQL migration file.
