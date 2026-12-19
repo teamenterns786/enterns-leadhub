@@ -42,7 +42,7 @@ try {
   const directory = path.join(process.cwd(), "database", "migrations");
   const files = (await readdir(directory))
     .filter((name) => /^\\d+_[a-zA-Z0-9_-]+\\.sql$/.test(name))
-    .sort();
+    .filter((name) => /^\d+_[a-zA-Z0-9_-]+\.sql$/.test(name))
 
   if (files.length === 0) {
     console.log("No SQL migrations found.");
