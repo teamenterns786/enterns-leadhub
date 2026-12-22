@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
     const { data: existing } = await gate.admin.from("profiles").select("id").eq("employee_id", employeeId).maybeSingle();
     if (existing) return NextResponse.json({ error: "Employee ID already exists." }, { status: 409 });
-    const { data: created, error: authError } = await gate.admin.auth.admin.createUser({ email, password, email_confirm: true });
+    const { data: created, error: authError } = await gate.admin.auth.admin.createUser({ email: `${employeeId.toLowerCase()}@enterns.local`, password, email_confirm: true, user_metadata: { full_name: fullName, contact_email: email } });
     if (authError || !created.user) return NextResponse.json({ error: authError?.message || "Could not create login account." }, { status: 400 });
     const { error: profileError } = await gate.admin.from("profiles").insert({
       id: created.user.id, employee_id: employeeId, full_name: fullName, role, status: "active", must_change_password: true
@@ -65,7 +65,7 @@ export async function PATCH(request: NextRequest) {
     if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be changed from employee management." }, { status: 403 });
     const { error } = await gate.admin.from("profiles").update({ status }).eq("id", id);
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    if (status !== "active") await gate.admin.auth.admin.signOut(id, "global");
+    await gate.admin.auth.admin.updateUserById(id, { ban_duration: status === "active" ? "none" : "876000h" });
     await gate.admin.from("audit_logs").insert({ actor_id: gate.actorId, action: `employee.${status}`, entity_type: "profile", entity_id: id, detail: { previous_status: target.status, status } });
     return NextResponse.json({ status: "ok" });
   } catch (error) {
