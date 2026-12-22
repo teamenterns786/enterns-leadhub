@@ -1,12 +1,6 @@
 import "server-only";
 import mysql, { type Pool, type PoolOptions } from "mysql2/promise";
 
-declare global {
-  // Reuse the pool during Next.js development hot reloads.
-  // eslint-disable-next-line no-var
-  var __enternsMysqlPool: Pool | undefined;
-}
-
 function createPool(): Pool {
   // Do not fail during Next.js build-time module evaluation. Missing credentials
   // are reported by the database health check when a request actually connects.
@@ -36,11 +30,7 @@ function createPool(): Pool {
   return mysql.createPool(options);
 }
 
-export const db = globalThis.__enternsMysqlPool ?? createPool();
-
-if (process.env.NODE_ENV !== "production") {
-  globalThis.__enternsMysqlPool = db;
-}
+export const db = createPool();
 
 export async function checkDatabaseConnection(): Promise<void> {
   const connection = await db.getConnection();
