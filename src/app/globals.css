@@ -7,3 +7,22 @@
 
 .employee-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:5px 0 14px}.employee-toolbar b{font:700 13px Manrope}.employee-toolbar p,.employee-footnote{font-size:10px;color:var(--mute);margin:3px 0 0}.employee-actions{display:flex;gap:7px;align-items:center;white-space:nowrap}.danger-action{color:var(--err)}.status-active{color:var(--ok);font-weight:700;text-transform:capitalize}.status-frozen{color:var(--err);font-weight:700;text-transform:capitalize}.employee-footnote{margin-top:13px;line-height:1.6}.employee-modal{max-width:620px}
 @media(max-width:700px){.employee-toolbar{align-items:flex-start;flex-direction:column}}
+
+.company-stats{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:18px}
+.metric-value{font:800 20px/1.25 Manrope,system-ui,sans-serif;letter-spacing:-.5px;overflow-wrap:anywhere;margin:2px 0 7px}
+.sales-panel{margin:0 0 20px;padding:20px 22px}
+.sales-head{display:flex;justify-content:space-between;align-items:start;gap:14px}
+.sales-head h2{font:800 17px Manrope;margin:0 0 4px}
+.sales-head p{font-size:10px;color:var(--mute);margin:0}
+.sales-filters{display:flex;gap:5px;flex-wrap:wrap}
+.sales-filters button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:7px;padding:7px 11px;font-size:10px;text-transform:capitalize}
+.sales-filters button.filter-active{background:var(--choc);border-color:var(--choc);color:var(--cream)}
+.sales-legend{display:flex;gap:18px;flex-wrap:wrap;margin:18px 0 5px;color:var(--mute);font-size:10px}
+.sales-legend span{display:flex;align-items:center;gap:6px}
+.sales-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.legend-up{background:#7770c9}.legend-low{background:#36b98b}
+.sales-chart-wrap{width:100%;overflow:hidden}
+.sales-chart{display:block;width:100%;height:auto;min-height:180px}
+.chart-footnote{font-size:9px;color:var(--mute);margin:4px 0 0}
+@media(max-width:1150px){.company-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.company-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-value{font-size:17px}.sales-panel{padding:14px}.sales-head{flex-direction:column}.sales-filters{width:100%}.sales-chart{min-height:150px}}
