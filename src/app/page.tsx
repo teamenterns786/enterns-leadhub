@@ -59,7 +59,6 @@ export default function Home(){
     setCompanyProfit(all.reduce((n:number,p:any)=>n+Number(p.value||0)*(latest.has(p.id)?latest.get(p.id)!/100:0),0));
    }
   } else if(meta){
-  } else if(meta){
    let q=supabase.from(meta.table).select(meta.select).order("created_at",{ascending:false}).limit(100);
    if(page==="leads"&&role==="salesperson")q=q.or(`created_by.eq.${profile.id},assigned_to.eq.${profile.id}`);
    if(page==="projects"&&role==="salesperson")q=q.eq("salesperson_id",profile.id);
