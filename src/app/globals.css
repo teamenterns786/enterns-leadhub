@@ -60,3 +60,32 @@
 .lead-edit-grid>label input,.lead-edit-grid>label textarea{width:100%;min-width:0}
 .lead-edit-grid>label:has(textarea){grid-column:1/-1}
 @media(max-width:760px){.lead-detail-grid{grid-template-columns:1fr}.lead-main-card{grid-row:auto}.lead-detail-header{align-items:flex-start;flex-direction:column}.lead-edit-grid{grid-template-columns:1fr}.lead-communication form{flex-direction:column}.lead-communication form button{width:100%}}
+
+
+/* Form clarity: keep labels visually separate from filled controls. */
+.login-card label,.profile-form label,.form-grid label,.lead-edit-grid>label,.lead-detail-side label{
+  color:var(--text);
+  font-weight:700;
+  line-height:1.4;
+}
+.login-card label{color:var(--choc);margin:15px 0 7px}
+.login-card input,.profile-form input,.form-grid input,.form-grid select,.form-grid textarea,
+.lead-edit-grid>label input,.lead-edit-grid>label textarea,.lead-detail-side select,.lead-follow-form input{
+  background:#fff !important;
+  color:#30190F !important;
+  border:1px solid #b9a991;
+  border-radius:8px;
+  min-height:42px;
+}
+.login-card input::placeholder,.form-grid input::placeholder,.lead-edit-grid input::placeholder{color:#88796a;opacity:1}
+.login-card input:focus,.profile-form input:focus,.form-grid input:focus,.form-grid select:focus,
+.form-grid textarea:focus,.lead-edit-grid input:focus,.lead-edit-grid textarea:focus{
+  outline:0;
+  border-color:var(--terra);
+  box-shadow:0 0 0 3px rgba(232,78,50,.15);
+}
+.login-card .remember-option{display:flex;align-items:center;gap:9px;color:var(--choc);font-weight:600}
+.login-card .remember-option input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--terra)}
+.password-wrap input{padding-right:42px}
+.form-grid label{gap:7px;font-size:11px;color:var(--text)}
+.form-grid input,.form-grid select,.form-grid textarea{padding:10px 12px;font-size:12px}
