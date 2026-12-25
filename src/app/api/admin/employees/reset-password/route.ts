@@ -25,9 +25,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const id = String(body.id || "");
     if (!id || id === user.id) return NextResponse.json({ error: "Select another employee account." }, { status: 400 });
-    const { data: target, error: targetError } = await admin.from("profiles").select("id,employee_id,role,status").eq("id", id).maybeSingle();
+    const { data: target, error: targetError } = await admin.from("profiles").select("id,employee_id,role,status,employee_management_state").eq("id", id).maybeSingle();
     if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
-    if (target.role === "admin" || target.status === "deleted") return NextResponse.json({ error: "Only non-admin, non-retired employee accounts can be reset." }, { status: 403 });
+    if (target.role === "admin" || target.employee_management_state === "deleted") return NextResponse.json({ error: "Only non-admin, non-retired employee accounts can be reset." }, { status: 403 });
     const temporaryPassword = randomBytes(24).toString("base64url").slice(0, 24) + "aA7!";
     const { error: passwordError } = await admin.auth.admin.updateUserById(id, { password: temporaryPassword });
     if (passwordError) return NextResponse.json({ error: passwordError.message }, { status: 400 });

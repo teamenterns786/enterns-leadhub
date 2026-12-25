@@ -53,7 +53,8 @@ export async function POST(request: NextRequest) {
     const { data: created, error: authError } = await gate.admin.auth.admin.createUser({ email: `${employeeId.toLowerCase()}@enterns.local`, password, email_confirm: true, user_metadata: { full_name: fullName, contact_email: email } });
     if (authError || !created.user) return NextResponse.json({ error: authError?.message || "Could not create login account." }, { status: 400 });
     const { error: profileError } = await gate.admin.from("profiles").insert({
-      id: created.user.id, employee_id: employeeId, full_name: fullName, role, source: source || null, status: "active", must_change_password: true
+      id: created.user.id, employee_id: employeeId, full_name: fullName, role, source: source || null,
+      status: "active", employee_management_state: "active", must_change_password: true
     });
     if (profileError) {
       await gate.admin.auth.admin.deleteUser(created.user.id);
@@ -73,12 +74,20 @@ export async function PATCH(request: NextRequest) {
     const status = String(body.status || "");
     if (!id || !["active","frozen","deleted"].includes(status)) return NextResponse.json({ error: "Valid employee and status are required." }, { status: 400 });
     if (id === gate.actorId) return NextResponse.json({ error: "You cannot freeze or delete your own admin account." }, { status: 400 });
-    const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,status").eq("id", id).maybeSingle();
+    const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,status,employee_management_state").eq("id", id).maybeSingle();
     if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
     if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be changed from employee management." }, { status: 403 });
+    if (target.employee_management_state === "deleted" && status !== "deleted") {
+      return NextResponse.json({ error: "Deleted employee accounts cannot be reactivated." }, { status: 409 });
+    }
     const { error: authStatusError } = await gate.admin.auth.admin.updateUserById(id, { ban_duration: status === "active" ? "none" : "876000h" });
     if (authStatusError) return NextResponse.json({ error: authStatusError.message }, { status: 502 });
-    const { error: profileError } = await gate.admin.from("profiles").update({ status }).eq("id", id);
+    const { error: profileError } = await gate.admin.from("profiles")
+      .update({
+        status: status === "active" ? "active" : "inactive",
+        employee_management_state: status
+      })
+      .eq("id", id);
     if (profileError) {
       const previousBan = target.status === "active" ? "none" : "876000h";
       const { error: rollbackError } = await gate.admin.auth.admin.updateUserById(id, { ban_duration: previousBan });
