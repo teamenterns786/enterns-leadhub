@@ -16,8 +16,12 @@ export async function POST(request: NextRequest) {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: { user }, error: authError } = await auth.auth.getUser(token);
     if (authError || !user) return NextResponse.json({ error: "Invalid session." }, { status: 401 });
-    const { data: actor } = await admin.from("profiles").select("id,role,status").eq("id", user.id).maybeSingle();
-    if (!actor || actor.role !== "admin" || actor.status !== "active") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+    const [{ data: actor, error: actorError }, { data: owner, error: ownerError }] = await Promise.all([
+      admin.from("profiles").select("id,role,status").eq("id", user.id).maybeSingle(),
+      admin.from("owner_profiles").select("auth_user_id").eq("auth_user_id", user.id).eq("status", "active").maybeSingle()
+    ]);
+    if (actorError || ownerError) return NextResponse.json({ error: "Owner authorization could not be verified." }, { status: 503 });
+    if (!actor || actor.role !== "admin" || actor.status !== "active" || !owner) return NextResponse.json({ error: "Permanent Owner access required." }, { status: 403 });
     const body = await request.json();
     const id = String(body.id || "");
     if (!id || id === user.id) return NextResponse.json({ error: "Select another employee account." }, { status: 400 });

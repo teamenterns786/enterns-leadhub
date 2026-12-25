@@ -85,32 +85,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Email confirmation must be enabled in Supabase Auth before Owner setup can continue." }, { status: 503 });
     }
 
-    const { error: profileError } = await admin.from("profiles").insert({
-      id: created.user.id,
-      employee_id: null,
-      full_name: "Owner",
-      role: "admin",
-      status: "active",
-      must_change_password: false
+    const { error: registrationError } = await admin.rpc("register_owner_profile", {
+      p_auth_user_id: created.user.id,
+      p_email: email
     });
-    if (profileError) {
-      await admin.auth.admin.deleteUser(created.user.id);
-      return NextResponse.json({ error: profileError.message }, { status: 400 });
-    }
-
-    const { error: ownerError } = await admin.from("owner_profiles").insert({
-      owner_id: 1,
-      auth_user_id: created.user.id,
-      email,
-      status: "pending"
-    });
-    if (ownerError) {
-      await admin.from("profiles").delete().eq("id", created.user.id);
-      await admin.auth.admin.deleteUser(created.user.id);
-      if (ownerError.code === "23505") {
+    if (registrationError) {
+      const { error: deleteError } = await admin.auth.admin.deleteUser(created.user.id);
+      if (deleteError) {
+        return NextResponse.json({ error: `Owner registration failed (${registrationError.message}); Auth cleanup failed (${deleteError.message}).` }, { status: 500 });
+      }
+      if (registrationError.code === "23505") {
         return NextResponse.json({ error: "Owner setup is already complete. Sign in instead." }, { status: 409 });
       }
-      return NextResponse.json({ error: ownerError.message }, { status: 400 });
+      return NextResponse.json({ error: registrationError.message }, { status: 400 });
+    }
+
+    const { data: verifiedUser, error: verifyLookupError } = await admin.auth.admin.getUserById(created.user.id);
+    if (verifyLookupError) {
+      return NextResponse.json({ error: `Owner setup was saved, but verification status could not be confirmed: ${verifyLookupError.message}` }, { status: 502 });
+    }
+    if (verifiedUser.user?.email_confirmed_at) {
+      const { error: activationError } = await admin.from("owner_profiles")
+        .update({ status: "active", email_verified_at: verifiedUser.user.email_confirmed_at })
+        .eq("auth_user_id", created.user.id)
+        .eq("status", "pending");
+      if (activationError) {
+        return NextResponse.json({ error: `Owner was verified, but profile activation failed: ${activationError.message}` }, { status: 500 });
+      }
     }
 
     await admin.from("audit_logs").insert({

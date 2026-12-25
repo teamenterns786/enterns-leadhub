@@ -19,8 +19,16 @@ async function requireAdmin(request: NextRequest) {
   const c = clients();
   const { data: { user }, error } = await c.auth.auth.getUser(token);
   if (error || !user) return { error: NextResponse.json({ error: "Invalid session." }, { status: 401 }) } as const;
-  const { data: profile } = await c.admin.from("profiles").select("id,role,status").eq("id", user.id).maybeSingle();
-  if (!profile || profile.role !== "admin" || profile.status !== "active") return { error: NextResponse.json({ error: "Admin access required." }, { status: 403 }) } as const;
+  const [{ data: profile, error: profileError }, { data: owner, error: ownerError }] = await Promise.all([
+    c.admin.from("profiles").select("id,role,status").eq("id", user.id).maybeSingle(),
+    c.admin.from("owner_profiles").select("auth_user_id").eq("auth_user_id", user.id).eq("status", "active").maybeSingle()
+  ]);
+  if (profileError || ownerError) {
+    return { error: NextResponse.json({ error: "Owner authorization could not be verified." }, { status: 503 }) } as const;
+  }
+  if (!profile || profile.role !== "admin" || profile.status !== "active" || !owner) {
+    return { error: NextResponse.json({ error: "Permanent Owner access required." }, { status: 403 }) } as const;
+  }
   return { admin: c.admin, actorId: user.id } as const;
 }
 export async function POST(request: NextRequest) {
