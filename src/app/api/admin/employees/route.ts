@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
     const role = String(body.role || "");
+    const source = String(body.source || "").trim().slice(0, 200);
     if (!fullName || !employeeId || !email || password.length < 12 || !["salesperson","artist","hr"].includes(role)) {
       return NextResponse.json({ error: "Name, employee ID, email, a 12+ character temporary password and a non-admin role are required." }, { status: 400 });
     }
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     const { data: created, error: authError } = await gate.admin.auth.admin.createUser({ email: `${employeeId.toLowerCase()}@enterns.local`, password, email_confirm: true, user_metadata: { full_name: fullName, contact_email: email } });
     if (authError || !created.user) return NextResponse.json({ error: authError?.message || "Could not create login account." }, { status: 400 });
     const { error: profileError } = await gate.admin.from("profiles").insert({
-      id: created.user.id, employee_id: employeeId, full_name: fullName, role, status: "active", must_change_password: true
+      id: created.user.id, employee_id: employeeId, full_name: fullName, role, source: source || null, status: "active", must_change_password: true
     });
     if (profileError) {
       await gate.admin.auth.admin.deleteUser(created.user.id);
