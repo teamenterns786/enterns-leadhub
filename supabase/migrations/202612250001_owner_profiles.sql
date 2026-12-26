@@ -11,7 +11,7 @@ create table public.owner_profiles (
 );
 
 alter table public.owner_profiles enable row level security;
-revoke all on table public.owner_profiles from anon, authenticated;
+revoke all on table public.owner_profiles from public, anon, authenticated;
 grant all on table public.owner_profiles to service_role;
 
 create or replace function public.register_owner_profile(p_auth_user_id uuid, p_email text)
@@ -106,8 +106,9 @@ as $$
 begin
   if tg_op = 'DELETE' then
     if exists (
-      select 1 from public.owner_profiles op
-      where op.auth_user_id = old.id and op.status = 'active'
+      select 1
+      from public.owner_profiles op
+      where op.auth_user_id = old.id
     ) then
       raise exception 'The permanent Owner profile cannot be deleted' using errcode = '42501';
     end if;
@@ -163,17 +164,15 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'DELETE' then
-    if old.status = 'active' then
-      raise exception 'The permanent Owner profile cannot be deleted or reassigned' using errcode = '42501';
-    end if;
-    return old;
+    raise exception 'The permanent Owner profile cannot be deleted or reassigned' using errcode = '42501';
   end if;
 
-  if old.status = 'active' and (
+  if (
     new.owner_id is distinct from old.owner_id
     or new.auth_user_id is distinct from old.auth_user_id
     or new.email is distinct from old.email
-    or new.status is distinct from 'active'
+    or (old.status = 'active' and new.status is distinct from 'active')
+    or (old.status = 'pending' and new.status not in ('pending', 'active'))
   ) then
     raise exception 'The permanent Owner profile cannot be deleted or reassigned' using errcode = '42501';
   end if;

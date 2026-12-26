@@ -13,6 +13,7 @@ export default function OwnerSetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [registered, setRegistered] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +51,7 @@ export default function OwnerSetup() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Owner setup failed.");
       setSuccess("Check your inbox for the verification email. You can sign in after verifying your email address.");
+      setRegistered(true);
       setPassword("");
       setConfirmPassword("");
     } catch (err) {
@@ -77,7 +79,7 @@ export default function OwnerSetup() {
             <input type="checkbox" checked={showPasswords} onChange={event => setShowPasswords(event.target.checked)} />
             Show passwords
           </label>
-          <button className="primary full" disabled={busy}>{busy ? "Creating…" : "Create Owner account"}</button>
+          <button className="primary full" disabled={busy || registered}>{busy ? "Creating…" : "Create Owner account"}</button>
         </>}
         {error && <p role="alert" className="owner-setup-error">{error}</p>}
         {success && <p role="status" className="owner-setup-success">{success}</p>}

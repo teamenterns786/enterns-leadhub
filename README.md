@@ -18,6 +18,13 @@ The setup route is intentionally unavailable until both setup environment variab
 
 `profiles.status` remains the authentication state (`active`/`inactive`). `profiles.employee_management_state` carries the employee lifecycle (`active`/`inactive`/`frozen`/`deleted`) so freeze/delete operations do not violate the existing status constraint. Existing inactive profiles are backfilled as `inactive`; no account or history rows are deleted. The Source migration is idempotent and leaves the already-present nullable `profiles.source` column/data unchanged.
 
+Employee lifecycle transitions are:
+- Create: `profiles.status=active`, `employee_management_state=active`, Auth account not banned.
+- Freeze: `profiles.status=inactive`, `employee_management_state=frozen`, Auth account banned.
+- Reactivate/unfreeze: `profiles.status=active`, `employee_management_state=active`, Auth ban removed.
+- Soft delete: `profiles.status=inactive`, `employee_management_state=deleted`, Auth account banned; profile and business history remain and the directory hides the record.
+- Deleted accounts cannot be reactivated or reset through the employee APIs.
+
 **Schema review required before merging/applying:** the user confirmed `profiles.source` is nullable text, `employee_id` is NOT NULL UNIQUE, `id` is a UUID primary key referencing `auth.users(id) ON DELETE RESTRICT`, `role` allows `admin`, `salesperson`, `artist`, and `hr`, `status` allows only `active` and `inactive`, there are two Admin profiles, and `owner_profiles` does not yet exist. These findings support the nullable Employee ID migration and show why the separate employee lifecycle column is required. Existing triggers, functions, policies, grants, other constraints and exact column definitions are still unknown. Confirm them before applying the migrations. The migrations have not been run or validated against the live PostgreSQL database.
 
 ## Implemented in this iteration
