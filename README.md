@@ -1,42 +1,71 @@
 # EnternS LeadHub
 
-Next.js App Router + TypeScript workspace for EnternS, styled from the supplied staging HTML and brand guide.
+EnternS LeadHub is a Next.js App Router application backed exclusively by **Supabase Auth and Supabase PostgreSQL**. Supabase is the single source of truth for authentication, employee profiles, leads, clients, projects, follow-ups, finance records, notifications, teams and audit history.
 
-## Connected services
-- Supabase Auth uses Employee ID for employees and email address for the Owner.
-- PostgreSQL reads use the signed-in user's Supabase session and existing RLS policies.
-- The Supabase URL and publishable key are public client settings. Service-role and setup credentials stay server-side and must never use a `NEXT_PUBLIC_` variable.
+## Stack
+
+- Next.js 15, React 19 and TypeScript
+- Supabase Auth for Owner and employee sign-in, sessions and password management
+- Supabase PostgreSQL for all application records
+- PostgreSQL Row Level Security (RLS) for record-level access control
+- Supabase RPC functions for protected multi-table workflows and privileged operations
+
+There is no MySQL or TiDB runtime, database driver, connection pool, migration runner or fallback.
+
+## Environment variables
+
+Configure these in Vercel for Production and Preview:
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser-safe Supabase publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for protected Admin APIs and Owner bootstrap |
+| `OWNER_SETUP_ACCESS_SECRET` | Random secret of at least 32 characters protecting one-time Owner setup |
+| `FIRST_OWNER_SETUP_EMAIL` | The one email address allowed to register the permanent Owner |
+
+Never expose `SUPABASE_SERVICE_ROLE_KEY` or `OWNER_SETUP_ACCESS_SECRET` through a `NEXT_PUBLIC_` variable. Do not commit real credentials.
 
 ## One-time Owner setup
-1. Review the current production schema, then apply `supabase/migrations/202612250001_owner_profiles.sql`, `supabase/migrations/202612250002_employee_source.sql`, and `supabase/migrations/202612250003_employee_management_state.sql` to the connected Supabase project.
-2. Enable email confirmation in Supabase Auth and configure the production URL as an allowed redirect URL.
-3. Set `OWNER_SETUP_ACCESS_SECRET` (at least 32 random characters), `FIRST_OWNER_SETUP_EMAIL`, and the existing Supabase server credentials in the deployment environment. Keep all setup secrets server-side.
-4. Visit `/setup-admin`. The browser's native Basic Auth prompt uses username `owner-setup` and the configured access secret; there is no setup-token field in the form.
-5. Submit the allowlisted email and password. The Owner remains pending until the Supabase verification link is used. The database enforces a single permanent Owner profile, and the Owner has no employee ID.
 
-The setup route is intentionally unavailable until both setup environment variables are configured. Setup also fails closed if any existing `profiles` row has role `admin`; it will not create a second Admin alongside a legacy account. Owner registration uses one database RPC so the singleton `owner_profiles` row and its compatibility `profiles` row are created atomically. Database triggers prevent another Admin profile, prevent the Owner from gaining an Employee ID or being demoted, and protect the verified Owner identity from deletion/reassignment. The app and employee-management APIs authorize Admin actions only when the signed-in identity matches an active Owner record. Existing Admin profiles are not migrated or altered; they must be removed by the authorized owner of the production database before initial Owner setup.
+1. Enable email confirmation in Supabase Auth.
+2. Configure the production domain as an allowed redirect URL in Supabase Auth.
+3. Set all five environment variables above in the Vercel project.
+4. Generate a strong random `OWNER_SETUP_ACCESS_SECRET` (at least 32 characters).
+5. Set `FIRST_OWNER_SETUP_EMAIL` to the intended permanent Owner mailbox.
+6. Redeploy the Vercel project.
+7. Open `/setup-admin`. The browser's native Basic Auth prompt uses username `owner-setup` and the configured setup secret.
+8. Submit the allowlisted email and a strong password, then complete the email verification link.
 
-`profiles.status` remains the authentication state (`active`/`inactive`). `profiles.employee_management_state` carries the employee lifecycle (`active`/`inactive`/`frozen`/`deleted`) so freeze/delete operations do not violate the existing status constraint. Existing inactive profiles are backfilled as `inactive`; no account or history rows are deleted. The Source migration is idempotent and leaves the already-present nullable `profiles.source` column/data unchanged.
+The database creates the Owner Auth identity and profile through the `register_owner_profile` RPC. The Owner is activated after email verification. Database constraints and triggers enforce a single permanent Owner/Admin identity and prevent employee accounts from receiving Admin privileges.
 
-Employee lifecycle transitions are:
-- Create: `profiles.status=active`, `employee_management_state=active`, Auth account not banned.
-- Freeze: `profiles.status=inactive`, `employee_management_state=frozen`, Auth account banned.
-- Reactivate/unfreeze: `profiles.status=active`, `employee_management_state=active`, Auth ban removed.
-- Soft delete: `profiles.status=inactive`, `employee_management_state=deleted`, Auth account banned; profile and business history remain and the directory hides the record.
-- Deleted accounts cannot be reactivated or reset through the employee APIs.
+## Authentication and authorization
 
-**Schema review required before merging/applying:** the user confirmed `profiles.source` is nullable text, `employee_id` is NOT NULL UNIQUE, `id` is a UUID primary key referencing `auth.users(id) ON DELETE RESTRICT`, `role` allows `admin`, `salesperson`, `artist`, and `hr`, `status` allows only `active` and `inactive`, there are two Admin profiles, and `owner_profiles` does not yet exist. These findings support the nullable Employee ID migration and show why the separate employee lifecycle column is required. Existing triggers, functions, policies, grants, other constraints and exact column definitions are still unknown. Confirm them before applying the migrations. The migrations have not been run or validated against the live PostgreSQL database.
+- Employees sign in using their Employee ID; the app maps it to the internal `@enterns.local` Auth email.
+- The permanent Owner signs in using the allowlisted email address.
+- Supabase Auth manages password hashes, sessions, refresh and sign-out.
+- The app reads the signed-in user's `profiles` row and checks the active Owner RPC before granting Admin UI access.
+- RLS remains the authoritative data-access boundary. UI navigation and client-side filters are not security controls.
+- Server-only employee-management endpoints validate the caller's Supabase access token and require an active permanent Owner profile before using the service-role client.
 
-## Implemented in this iteration
-- Responsive branded shell, role-based navigation, login/logout, profile lookup.
-- Protected one-time Owner setup with a singleton Owner profile, email verification, and email-based sign-in.
-- Employee source capture/display, normalized employee IDs, and corrected password-reset authorization parsing.
-- Live dashboard counts and scoped lead/project/follow-up reads.
-- Lead creation using the existing `public.leads` schema.
-- Follow-up completion, employees/teams/notifications/audit/profile read views.
-- Finance pages are deliberately read/write limited until protected RPCs and ledger views are verified.
-- AI Assistant navigation and a role-scoped placeholder are present for Admin, Salesperson and Artist; provider/data integration is intentionally deferred.
-- Lead duplicate detection falls back to RLS-scoped exact-match checks when the optional `find_duplicate_leads` RPC is absent; it still stops if the fallback queries fail.
+## Database migrations
 
-## Remaining work
-The provided guide describes additional workflows including lead activity history, duplicate checking, reassignment, deal conversion, artist assignment/progress, commission versioning and approval, client receipts, payouts, team membership, file permissions, project chat, ratings, leaderboards, reports, templates, and settings. These must be implemented against verified database functions and RLS policies before enabling financial or privileged mutations. AI assistant is later scope per the guide.
+SQL migrations are maintained in `supabase/migrations/`. Review each migration before applying it to a production database. The current project already has the Owner profile, lead conversion, duplicate checking and employee-management schema changes applied/under verification.
+
+The live Supabase project is the source of truth. Do not create a parallel MySQL/TiDB database or restore the retired MySQL schema.
+
+## Current application modules
+
+Implemented Supabase-backed areas include sign-in, Owner setup, role-scoped dashboard and data reads, lead creation and management, lead activity history, follow-ups, lead conversion to clients/projects, project delivery updates, employee creation/status/password management, notifications, profile editing, reports and audit views.
+
+Finance writes remain deliberately restricted until the protected ledger workflows and approvals are fully verified. AI assistant, chat, file uploads, client ratings, full leaderboard, templates and additional reporting workflows may still require implementation; do not treat navigation placeholders as completed features.
+
+## Verification before production use
+
+- Run `npm run lint` and `npm run build`.
+- Verify Owner registration, email verification, login and logout.
+- Test each role against both allowed and forbidden records.
+- Verify employee create, freeze, unfreeze, soft-delete and password reset.
+- Verify lead creation, duplicate checks, assignment, follow-ups and conversion.
+- Run Supabase database advisors and review RLS policies, SECURITY DEFINER functions and grants.
+- Confirm all required Vercel environment variables are configured before deployment.
