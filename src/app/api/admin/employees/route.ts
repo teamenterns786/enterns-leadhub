@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     if (authError || !created.user) return NextResponse.json({ error: authError?.message || "Could not create login account." }, { status: 400 });
     const { error: profileError } = await gate.admin.from("profiles").insert({
       id: created.user.id, employee_id: employeeId, full_name: fullName, role, source: source || null,
-      status: "active", employee_management_state: "active", must_change_password: true
+      status: "active", employee_management_state: "active", must_change_password: true, password_changed_at: new Date().toISOString()
     });
     if (profileError) {
       await gate.admin.auth.admin.deleteUser(created.user.id);
