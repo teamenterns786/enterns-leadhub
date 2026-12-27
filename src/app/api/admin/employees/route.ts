@@ -129,7 +129,11 @@ export async function DELETE(request: NextRequest) {
       ["team messages", gate.admin.from("team_messages").select("id",{count:"exact",head:true}).eq("sender_id",id)],
       ["notifications", gate.admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",id)],
       ["project updates", gate.admin.from("project_daily_updates").select("id",{count:"exact",head:true}).eq("author_id",id)],
-      ["lead activity", gate.admin.from("lead_activities").select("id",{count:"exact",head:true}).eq("actor_id",id)]
+      ["lead activity", gate.admin.from("lead_activities").select("id",{count:"exact",head:true}).eq("actor_id",id)],
+      ["project history", gate.admin.from("project_updates").select("id",{count:"exact",head:true}).eq("author_id",id)],
+      ["commission history", gate.admin.from("commission_versions").select("id",{count:"exact",head:true}).eq("created_by",id)],
+      ["commission settings", gate.admin.from("commission_settings").select("id",{count:"exact",head:true}).eq("updated_by",id)],
+      ["created teams", gate.admin.from("teams").select("id",{count:"exact",head:true}).eq("created_by",id)]
     ] as const);
     const blocked = refs.filter((entry) => entry[1].error || (entry[1].count || 0) > 0).map((entry) => entry[1].error ? entry[0] + " (verification failed)" : entry[0]);
     if (blocked.length) return NextResponse.json({ error: "Cannot permanently delete this employee because linked history exists: " + blocked.join(", ") + ". The account remains archived and inaccessible; historical records are preserved." }, { status: 409 });
