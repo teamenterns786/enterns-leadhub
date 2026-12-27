@@ -257,6 +257,7 @@ begin
   if p_status<>'completed' and p_progress=100 then raise exception 'Use Completed status when progress reaches 100%%' using errcode='22023'; end if;
   if nullif(btrim(p_work_done),'') is null then raise exception 'Describe the work completed today' using errcode='22023'; end if;
 
+  perform set_config('app.daily_update_rpc','true',true);
   update public.projects set status=p_status,progress=p_progress,description=p_work_done,
     completion_submitted_at=case when p_status='completed' then now() else null end,
     approved_at=case when p_status='completed' then null else approved_at end,
@@ -264,21 +265,13 @@ begin
     completion_review_note=case when p_status='completed' then null else completion_review_note end,
     updated_at=now()
   where id=p_project_id;
+  perform set_config('app.daily_update_rpc','false',true);
 
   insert into public.project_daily_updates(project_id,author_id,status,progress,work_done,next_steps,blockers,attachment_path)
   values(p_project_id,v_actor,p_status,p_progress,btrim(p_work_done),nullif(btrim(p_next_steps),''),nullif(btrim(p_blockers),''),nullif(btrim(p_attachment_path),'')) returning id into v_update_id;
 
   insert into public.audit_logs(actor_id,action,entity_type,entity_id,detail)
   values(v_actor,'project.daily_update','project',p_project_id,jsonb_build_object('progress',p_progress,'status',p_status,'update_id',v_update_id));
-  for v_admin_id in select id from public.profiles where role='admin' and status='active' loop
-    insert into public.notifications(user_id,title,body,link)
-    values(v_admin_id,case when p_status='completed' then 'Project completion submitted' else 'Daily project progress' end,
-      v_project.project_name || ' · ' || p_progress::text || '% · ' || btrim(p_work_done),'/');
-  end loop;
-  if v_project.salesperson_id is not null and v_project.salesperson_id<>v_actor then
-    insert into public.notifications(user_id,title,body,link)
-    values(v_project.salesperson_id,'Project progress updated',v_project.project_name || ' is now ' || p_progress::text || '% complete.','/');
-  end if;
   return v_update_id;
 end;
 $$;
@@ -352,6 +345,33 @@ end;
 $function$;
 revoke all on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) from public,anon;
 grant execute on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) to authenticated;
+
+create or replace function private.notify_project_daily_update()
+returns trigger language plpgsql security definer set search_path=''
+as $
+declare v_user_id uuid; v_project_name text;
+begin
+  select project_name into v_project_name from public.projects where id=new.project_id;
+  for v_user_id in
+    select distinct recipient_id from (
+      select p.id as recipient_id from public.profiles p where p.role='admin' and p.status='active'
+      union select pr.salesperson_id from public.projects pr where pr.id=new.project_id and pr.salesperson_id is not null
+    ) recipients
+    where recipient_id is not null and recipient_id is distinct from new.author_id
+  loop
+    perform private.create_user_notification(
+      v_user_id,
+      case when new.status='completed' then 'Project completion submitted' else 'Daily project progress' end,
+      coalesce(v_project_name,'A project') || ' · ' || new.progress::text || '% · ' || new.work_done,
+      '/?project=' || new.project_id::text
+    );
+  end loop;
+  return new;
+end;
+$;
+drop trigger if exists notify_project_daily_update on public.project_daily_updates;
+create trigger notify_project_daily_update after insert on public.project_daily_updates
+for each row execute function private.notify_project_daily_update();
 
 -- Commission becomes payable only after Admin approves delivery and client cash is received.
 create or replace function private.get_my_commission_summary()
