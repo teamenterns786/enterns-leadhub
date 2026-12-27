@@ -211,15 +211,17 @@ function FinancePanel({role,profile}:{role:Role;profile:Profile}){
   popup.location.href=data.signedUrl;
  };
  if(role!=="admin"){
-  const total=(key:string)=>myCommissions.reduce((n,x)=>n+Number(x[key]||0),0);
+  const currencyTotals=Object.values(myCommissions.reduce((acc,x)=>{const currency=x.currency||"USD";if(!acc[currency])acc[currency]={currency,earned:0,payable:0,paid:0,due:0};for(const key of ["earned","payable","paid","due"])acc[currency][key]+=Number(x[key]||0);return acc;},{} as Record<string,Row>));
+ const projectCurrency=(id:string)=>myCommissions.find(x=>x.project_id===id)?.currency||"USD";
   return <section className="panel"><div className="panel-head"><div><div className="eyebrow">PRIVATE · READ ONLY</div><h2>My payments</h2><p className="muted">Your own approved project commissions and payout history only.</p></div></div>
    {error&&<div className="notice error-notice">{error}</div>}
    {busy?<div className="empty-state">Loading your payment statement…</div>:<>
-    <div className="stats-grid"><Metric icon={BadgeDollarSign} label="Earned" value={money(total("earned"))} foot="Assigned project commission" tone="terra"/><Metric icon={Wallet} label="Payable" value={money(total("payable"))} foot="Approved projects" tone="sand"/><Metric icon={Check} label="Received" value={money(total("paid"))} foot="Recorded payouts" tone="olive"/><Metric icon={Activity} label="Due" value={money(total("due"))} foot="Remaining payable balance" tone="plum"/></div>
+    <h3 style={{marginTop:20}}>Totals by currency</h3>
+    {!currencyTotals.length?<div className="empty-state">No earned commission totals yet.</div>:<div className="table-scroll"><table><thead><tr><th>Currency</th><th>Earned</th><th>Payable</th><th>Received</th><th>Due</th></tr></thead><tbody>{currencyTotals.map(x=><tr key={x.currency}><td>{x.currency}</td><td>{money(x.earned,x.currency)}</td><td>{money(x.payable,x.currency)}</td><td>{money(x.paid,x.currency)}</td><td>{money(x.due,x.currency)}</td></tr>)}</tbody></table></div>}
     <h3 style={{marginTop:24}}>Commission by project</h3>
     {!myCommissions.length?<div className="empty-state">No commission records are available yet.</div>:<div className="table-scroll"><table><thead><tr><th>Project</th><th>Earned</th><th>Payable</th><th>Received</th><th>Due</th></tr></thead><tbody>{myCommissions.map(x=><tr key={x.project_id}><td>{x.project_name}</td><td>{money(x.earned,x.currency||"USD")}</td><td>{money(x.payable,x.currency||"USD")}</td><td>{money(x.paid,x.currency||"USD")}</td><td>{money(x.due,x.currency||"USD")}</td></tr>)}</tbody></table></div>}
     <h3 style={{marginTop:24}}>Payment history</h3>
-    {!myPayouts.length?<div className="empty-state">No payouts have been recorded for your account.</div>:<div className="table-scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Invoice</th></tr></thead><tbody>{myPayouts.map(x=><tr key={x.id}><td>{date(x.paid_on)}</td><td>{money(x.amount)}</td><td>{x.method||"—"}</td><td>{x.reference||"—"}</td><td>{x.status}</td><td>{x.invoice_path?<button className="primary small" type="button" onClick={()=>openInvoice(x.invoice_path)}>Open invoice</button>:"—"}</td></tr>)}</tbody></table></div>}
+    {!myPayouts.length?<div className="empty-state">No payouts have been recorded for your account.</div>:<div className="table-scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Invoice</th></tr></thead><tbody>{myPayouts.map(x=><tr key={x.id}><td>{date(x.paid_on)}</td><td>{money(x.amount,projectCurrency(x.project_id))}</td><td>{x.method||"—"}</td><td>{x.reference||"—"}</td><td>{x.status}</td><td>{x.invoice_path?<button className="primary small" type="button" onClick={()=>openInvoice(x.invoice_path)}>Open invoice</button>:"—"}</td></tr>)}</tbody></table></div>}
    </>}
   </section>;
  }
