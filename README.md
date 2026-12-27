@@ -35,6 +35,8 @@ Employee lifecycle transitions are:
 - Lead creation using the existing `public.leads` schema.
 - Follow-up completion, employees/teams/notifications/audit/profile read views.
 - Finance pages are deliberately read/write limited until protected RPCs and ledger views are verified.
+- AI Assistant navigation and a role-scoped placeholder are present for Admin, Salesperson and Artist; provider/data integration is intentionally deferred.
+- Lead duplicate detection falls back to RLS-scoped exact-match checks when the optional `find_duplicate_leads` RPC is absent; it still stops if the fallback queries fail.
 
 ## Remaining work
 The provided guide describes additional workflows including lead activity history, duplicate checking, reassignment, deal conversion, artist assignment/progress, commission versioning and approval, client receipts, payouts, team membership, file permissions, project chat, ratings, leaderboards, reports, templates, and settings. These must be implemented against verified database functions and RLS policies before enabling financial or privileged mutations. AI assistant is later scope per the guide.
