@@ -176,7 +176,7 @@ begin
   v_artist_pct:=coalesce(v_artist_pct,50);
   v_sales_pct:=case when v_project.lead_origin='salesperson' and v_project.source_salesperson_id is not null
     then coalesce(v_sales_pct,20) else 0 end;
-  if v_artist_pct+v_sales_pct>100 then raise exception 'Commission defaults exceed 100%' using errcode='22023'; end if;
+  if v_artist_pct+v_sales_pct>100 then raise exception 'Commission defaults exceed 100%%' using errcode='22023'; end if;
   v_company_pct:=100-v_artist_pct-v_sales_pct;
 
   update public.projects set artist_id=p_artist_id,
@@ -210,7 +210,7 @@ begin
   if v_project.artist_id is null then raise exception 'Assign an Artist before setting commission' using errcode='22023'; end if;
   if p_artist_pct<0 or p_artist_pct>100 or p_salesperson_pct<0 or p_salesperson_pct>100 then raise exception 'Percentages must be between 0 and 100' using errcode='22023'; end if;
   v_sales_pct:=case when v_project.lead_origin='salesperson' and v_project.source_salesperson_id is not null then p_salesperson_pct else 0 end;
-  if p_artist_pct+v_sales_pct>100 then raise exception 'Artist and Salesperson percentages cannot exceed 100%' using errcode='22023'; end if;
+  if p_artist_pct+v_sales_pct>100 then raise exception 'Artist and Salesperson percentages cannot exceed 100%%' using errcode='22023'; end if;
   if exists(select 1 from public.client_payments where project_id=p_project_id and voided_at is null)
     or exists(select 1 from public.payouts where project_id=p_project_id and status='paid') then
     raise exception 'Commission split is locked after client receipts or employee payouts. Use a reviewed adjustment process.' using errcode='55000';
@@ -240,8 +240,8 @@ begin
   if not found or v_project.artist_id is distinct from v_actor then raise exception 'This project is not assigned to your account' using errcode='42501'; end if;
   if p_progress is null or p_progress<0 or p_progress>100 then raise exception 'Progress must be between 0 and 100' using errcode='22023'; end if;
   if p_status not in ('requirements_reviewing','in_progress','awaiting_feedback','revision','completed') then raise exception 'Invalid project status' using errcode='22023'; end if;
-  if p_status='completed' and p_progress<>100 then raise exception 'Set progress to 100% before submitting completion' using errcode='22023'; end if;
-  if p_status<>'completed' and p_progress=100 then raise exception 'Use Completed status when progress reaches 100%' using errcode='22023'; end if;
+  if p_status='completed' and p_progress<>100 then raise exception 'Set progress to 100%% before submitting completion' using errcode='22023'; end if;
+  if p_status<>'completed' and p_progress=100 then raise exception 'Use Completed status when progress reaches 100%%' using errcode='22023'; end if;
   if nullif(btrim(p_work_done),'') is null then raise exception 'Describe the work completed today' using errcode='22023'; end if;
 
   update public.projects set status=p_status,progress=p_progress,description=p_work_done,
