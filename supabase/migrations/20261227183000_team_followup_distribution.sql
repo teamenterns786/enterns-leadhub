@@ -1,6 +1,34 @@
 alter table public.follow_ups
   add column if not exists team_id uuid references public.teams(id) on delete set null;
 
+
+-- Prevent assigning a follow-up to a team the creator does not belong to.
+create or replace function private.validate_followup_team()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.team_id is not null
+     and not private.is_admin()
+     and not exists (
+       select 1 from public.team_members tm
+       where tm.team_id = new.team_id
+         and tm.user_id = (select auth.uid())
+         and tm.left_at is null
+     ) then
+    raise exception 'You can only share follow-ups with a team you belong to';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function private.validate_followup_team() from public, anon, authenticated;
+create trigger validate_followup_team
+before insert or update of team_id on public.follow_ups
+for each row execute function private.validate_followup_team();
+
 create index if not exists follow_ups_team_due_idx
   on public.follow_ups (team_id, due_at)
   where team_id is not null;
