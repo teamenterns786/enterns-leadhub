@@ -103,3 +103,20 @@
 .owner-setup-error,.owner-setup-success{font-size:12px;margin:4px 0 0}
 .owner-setup-error{color:#a52d20}
 .owner-setup-success{color:#286342}
+
+
+/* Deadline release: honest placeholders for modules whose integrations are pending. */
+.ai-placeholder{position:relative;overflow:hidden}
+.ai-placeholder-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;background:rgba(232,78,50,.12);color:var(--terra);margin-bottom:14px}
+.ai-placeholder h2{font:800 24px Manrope;margin:8px 0}
+.ai-placeholder>p{max-width:680px;line-height:1.7}
+.ai-scope{margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#faf6ec)}
+.ai-scope p{margin:6px 0 0;color:var(--mute);font-size:13px}
+.ai-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.ai-feature-grid>div{display:grid;gap:8px;align-content:start;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#faf6ec)}
+.ai-feature-grid svg{width:20px;height:20px;color:var(--terra)}
+.ai-feature-grid b{font-size:13px}
+.ai-feature-grid span{font-size:12px;line-height:1.6;color:var(--mute)}
+.ai-pending{display:flex;align-items:center;gap:9px;margin-top:18px;padding:13px 15px;border-radius:10px;background:rgba(217,173,98,.14);color:var(--choc);font-size:12px;font-weight:700}
+.ai-pending-dot{width:8px;height:8px;border-radius:50%;background:#b7791f;flex:0 0 8px}
+@media(max-width:760px){.ai-feature-grid{grid-template-columns:1fr}.ai-placeholder h2{font-size:21px}}
