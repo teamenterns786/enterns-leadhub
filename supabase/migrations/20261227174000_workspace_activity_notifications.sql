@@ -194,7 +194,7 @@ begin
     perform private.create_user_notification(
       v_user_id,
       'Project update',
-      coalesce(v_project_name, 'A project') || ' was updated: ' || coalesce(new.status, 'status') || ' · ' || coalesce(new.progress, 0)::text || '% complete.',
+      coalesce(v_project_name, 'A project') || ' was updated: ' || coalesce(new.note, 'Project details were updated.'),
       '/'
     );
   end loop;
