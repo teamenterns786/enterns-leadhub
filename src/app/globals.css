@@ -165,3 +165,5 @@
 .chat-compose textarea::placeholder{color:#aebac1}
 .chat-compose textarea:focus{outline:2px solid #128c7e;outline-offset:1px}
 @media(max-width:700px){.chat-messages{min-height:300px;max-height:calc(100dvh - 330px);padding:13px 10px}.chat-message{max-width:90%}}
+
+.nav-unread{margin-left:auto;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:inline-grid;place-items:center;background:#d94f3d;color:#fff;font-size:10px;font-weight:800}.bell-button{position:relative}.bell-unread{position:absolute;right:5px;top:5px;width:7px;height:7px;border:1px solid var(--card);border-radius:50%;background:#df5141}.notification-toast{position:sticky;top:8px;z-index:12;box-shadow:0 8px 24px #0002}.notification-toast span{flex:1;min-width:0}
