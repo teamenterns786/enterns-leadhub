@@ -16,7 +16,7 @@ const NAV:Record<Role,{key:string;label:string;icon:any}[]> = {
 const META:Record<string,{table:string;select:string;title:string;desc:string}> = {
  leads:{table:"leads",select:"id,company_name,contact_name,contact_email,service,source,status,priority,created_at,assigned_to,created_by",title:"Lead pipeline",desc:"Prospects, contacts, pricing and sales activity."},
  projects:{table:"projects",select:"id,project_name,description,requirements,status,deadline,progress,value,currency,salesperson_id,artist_id,created_at",title:"Clients & projects",desc:"Client delivery, ownership, progress and deadlines."},
- followups:{table:"follow_ups",select:"id,lead_id,owner_id,due_at,note,completed_at,created_at",title:"Follow-ups",desc:"Your scheduled reminders and next actions."},
+ followups:{table:"follow_ups",select:"id,lead_id,owner_id,team_id,due_at,note,completed_at,created_at",title:"Follow-ups",desc:"Your scheduled reminders and next actions."},
  employees:{table:"profiles",select:"id,employee_id,full_name,role,source,status,employee_management_state,created_at",title:"Employees",desc:"Company accounts and access status."},
  teams:{table:"teams",select:"id,name,created_at",title:"Teams",desc:"Sales and creative team groups."},
  notifications:{table:"notifications",select:"id,title,body,link,read_at,dismissed_at,created_at",title:"Notifications",desc:"Updates and assigned actions."},
