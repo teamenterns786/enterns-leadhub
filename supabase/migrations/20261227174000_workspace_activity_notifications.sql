@@ -145,6 +145,7 @@ begin
     ) recipients
     where recipients.user_id is not null
       and recipients.user_id is distinct from new.actor_id
+      and new.activity_type <> 'assignment'
   loop
     perform private.create_user_notification(
       v_user_id,
@@ -357,3 +358,146 @@ drop trigger if exists notify_project_assignment_changes on public.projects;
 create trigger notify_project_assignment_changes
 after update of salesperson_id, artist_id on public.projects
 for each row execute function private.notify_project_assignment_changes();
+
+create index if not exists notifications_user_created_idx
+  on public.notifications (user_id, created_at desc);
+
+create or replace function private.notify_team_membership()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_team_name text;
+  v_actor uuid := (select auth.uid());
+begin
+  if tg_op = 'UPDATE' and not (old.left_at is not null and new.left_at is null) then
+    return new;
+  end if;
+  select t.name into v_team_name from public.teams t where t.id = new.team_id;
+  if new.user_id is distinct from v_actor then
+    perform private.create_user_notification(
+      new.user_id,
+      'You were added to a team',
+      'You are now a member of ' || coalesce(v_team_name, 'a team') || '. Team chat is available in LeadHub.',
+      '/'
+    );
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_team_membership() from public, anon, authenticated;
+drop trigger if exists notify_team_membership on public.team_members;
+create trigger notify_team_membership
+after insert or update of left_at on public.team_members
+for each row execute function private.notify_team_membership();
+
+create or replace function private.notify_client_payment_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_project_name text;
+  v_user_id uuid;
+  v_title text;
+begin
+  select p.role into v_actor_role from public.profiles p where p.id = v_actor;
+  select p.project_name into v_project_name from public.projects p where p.id = new.project_id;
+
+  if tg_op = 'INSERT' then
+    v_title := 'Client payment recorded';
+  elsif new.voided_at is distinct from old.voided_at then
+    v_title := case when new.voided_at is null then 'Client payment restored' else 'Client payment voided' end;
+  else
+    return new;
+  end if;
+
+  for v_user_id in
+    select distinct recipients.user_id
+    from (
+      select p.salesperson_id as user_id from public.projects p where p.id = new.project_id and p.salesperson_id is not null
+      union
+      select p.artist_id as user_id from public.projects p where p.id = new.project_id and p.artist_id is not null
+      union
+      select p.id from public.profiles p where p.role = 'admin' and p.status = 'active' and coalesce(v_actor_role, '') <> 'admin'
+    ) recipients
+    where recipients.user_id is not null and recipients.user_id is distinct from v_actor
+  loop
+    perform private.create_user_notification(
+      v_user_id,
+      v_title,
+      coalesce(v_project_name, 'A project') || ' payment of ' || new.amount::text || ' was recorded or changed.',
+      '/'
+    );
+  end loop;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_client_payment_activity() from public, anon, authenticated;
+drop trigger if exists notify_client_payment_activity on public.client_payments;
+create trigger notify_client_payment_activity
+after insert or update of voided_at on public.client_payments
+for each row execute function private.notify_client_payment_activity();
+
+create or replace function private.notify_payout_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_project_name text;
+  v_user_id uuid;
+  v_title text;
+begin
+  select p.role into v_actor_role from public.profiles p where p.id = v_actor;
+  select p.project_name into v_project_name from public.projects p where p.id = new.project_id;
+
+  if tg_op = 'INSERT' then
+    v_title := 'Payment statement updated';
+  elsif new.status is distinct from old.status then
+    v_title := 'Payout status changed';
+  else
+    return new;
+  end if;
+
+  if new.payee_id is not null and new.payee_id is distinct from v_actor then
+    perform private.create_user_notification(
+      new.payee_id,
+      v_title,
+      coalesce(v_project_name, 'A project') || ' payout of ' || new.amount::text || ' is now ' || coalesce(new.status, 'updated') || '.',
+      '/'
+    );
+  end if;
+
+  if coalesce(v_actor_role, '') <> 'admin' then
+    for v_user_id in
+      select p.id from public.profiles p
+      where p.role = 'admin' and p.status = 'active' and p.id is distinct from v_actor
+    loop
+      perform private.create_user_notification(
+        v_user_id,
+        v_title,
+        coalesce(v_project_name, 'A project') || ' payout activity was updated by an employee.',
+        '/'
+      );
+    end loop;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_payout_activity() from public, anon, authenticated;
+drop trigger if exists notify_payout_activity on public.payouts;
+create trigger notify_payout_activity
+after insert or update of status on public.payouts
+for each row execute function private.notify_payout_activity();
