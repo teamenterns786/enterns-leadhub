@@ -193,3 +193,17 @@ input[type="time"]:focus{
   outline-offset:1px;
   border-color:#E84E32 !important;
 }
+
+
+/* Project workflow and Admin finance controls */
+.finance-workflow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.finance-form{display:grid;gap:11px;align-content:start;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#faf6ec)}
+.finance-form h3{margin:0 0 4px}
+.finance-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--text)}
+.finance-form input,.finance-form select{width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:var(--choc)}
+.finance-form input:focus,.finance-form select:focus{outline:2px solid rgba(232,78,50,.25);border-color:var(--terra)}
+.project-edit-grid .wide{grid-column:1/-1}
+.project-edit-grid label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--text)}
+.project-edit-grid label input,.project-edit-grid label select,.project-edit-grid label textarea{width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--choc)}
+.commission-edit{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#faf6ec)}
+@media(max-width:760px){.finance-workflow-grid{grid-template-columns:1fr}.finance-form{padding:12px}}
