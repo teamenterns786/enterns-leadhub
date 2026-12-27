@@ -119,15 +119,47 @@ function AiAssistantPlaceholder({role}:{role:Role}){
  </section>;
 }
 function LeaderboardPlaceholder({role}:{role:Role}){
+ const [period,setPeriod]=useState<"month"|"quarter"|"all">("month");
+ const [people,setPeople]=useState<Row[]>([]);
+ const [busy,setBusy]=useState(true);
+ const [error,setError]=useState("");
+ useEffect(()=>{let alive=true;(async()=>{
+  if(!supabase)return;
+  setBusy(true);setError("");
+  const since=new Date();
+  if(period==="month")since.setDate(1);
+  else if(period==="quarter")since.setMonth(Math.floor(since.getMonth()/3)*3,1);
+  else since.setFullYear(2000,0,1);
+  const [staffResult,leadResult,projectResult]=await Promise.all([
+   supabase.from("profiles").select("id,full_name,role,status").in("role",["salesperson","artist"]).eq("status","active"),
+   supabase.from("leads").select("id,created_by,assigned_to,status,converted_at,created_at").gte("created_at",since.toISOString()),
+   supabase.from("projects").select("id,salesperson_id,artist_id,status,progress,created_at,approved_at").gte("created_at",since.toISOString())
+  ]);
+  if(!alive)return;
+  const failure=staffResult.error||leadResult.error||projectResult.error;
+  if(failure){setError(failure.message);setPeople([]);setBusy(false);return;}
+  const staff=staffResult.data||[],leads=leadResult.data||[],projects=projectResult.data||[];
+  const metrics=staff.map(person=>{
+   const personLeads=leads.filter(x=>person.role==="salesperson"&&(x.created_by===person.id||x.assigned_to===person.id));
+   const personProjects=projects.filter(x=>person.role==="artist"?x.artist_id===person.id:x.salesperson_id===person.id);
+   const converted=personLeads.filter(x=>String(x.status).toLowerCase()==="converted").length;
+   const completed=personProjects.filter(x=>String(x.status).toLowerCase()==="completed"||Number(x.progress)>=100).length;
+   const completion=personProjects.length?Math.round(completed/personProjects.length*100):0;
+   const score=person.role==="salesperson"?converted*3+personProjects.length:completed*3+Math.round(completion/20);
+   return {...person,leadCount:personLeads.length,converted,projectCount:personProjects.length,completed,completion,score};
+  }).filter(x=>x.leadCount||x.projectCount).sort((a,b)=>b.score-a.score||b.completed-a.completed||b.converted-a.converted);
+  setPeople(metrics);setBusy(false);
+ })();return()=>{alive=false}},[period,role]);
+ const visible=role==="admin"?people:people.filter(p=>p.role===role);
  return <section className="panel">
-  <div className="eyebrow">TEAM PERFORMANCE</div><h2>Leaderboard</h2>
-  <p className="muted">The leaderboard area is ready in the workspace. Verified rankings will appear after the performance metrics, rating rules and time filters are connected.</p>
-  <div className="ai-feature-grid">
-   <div><Trophy/><b>Sales performance</b><span>Leads, conversions and client outcomes.</span></div>
-   <div><Users/><b>Creative performance</b><span>Approved project completion and quality.</span></div>
-   <div><Activity/><b>Team performance</b><span>Team delivery and approved client feedback.</span></div>
+  <div className="panel-head"><div><div className="eyebrow">TEAM PERFORMANCE</div><h2>Leaderboard</h2><p className="muted">Rankings use recorded lead conversions and project delivery only. No private financial data is included.</p></div>
+   <div className="sales-filters">{(["month","quarter","all"] as const).map(v=><button key={v} className={period===v?"filter-active":""} onClick={()=>setPeriod(v)}>{v==="month"?"This month":v==="quarter"?"This quarter":"All time"}</button>)}</div>
   </div>
-  <p className="employee-footnote">{role==="admin"?"Admin view: company-wide rankings are not enabled until metrics are validated.":"Only approved professional performance will be shown. Private financial figures are never part of rankings."}</p>
+  {error&&<div className="notice error-notice">Leaderboard data could not be loaded: {error}</div>}
+  {busy?<div className="empty-state">Calculating verified performance…</div>:!visible.length?<div className="empty-state">No performance records are available for this period yet.</div>:
+   <div className="table-scroll"><table><thead><tr><th>Rank</th><th>Employee</th><th>Role</th><th>Leads</th><th>Converted</th><th>Projects</th><th>Completed</th><th>Completion</th><th>Score</th></tr></thead><tbody>{visible.map((p,i)=><tr key={p.id}><td><b>#{i+1}</b></td><td>{p.full_name}</td><td>{p.role}</td><td>{p.leadCount}</td><td>{p.converted}</td><td>{p.projectCount}</td><td>{p.completed}</td><td>{p.completion}%</td><td><b>{p.score}</b></td></tr>)}</tbody></table></div>
+  }
+  <p className="employee-footnote">Scoring: salesperson = 3 points per converted lead + 1 per assigned project; artist = 3 points per completed project + 1 point per 20% completion. This is an operational score, not a compensation or HR appraisal. Results remain subject to Supabase row-level permissions.</p>
  </section>;
 }
 
