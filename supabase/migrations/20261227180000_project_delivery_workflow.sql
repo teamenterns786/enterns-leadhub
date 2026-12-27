@@ -1,6 +1,9 @@
 -- Complete project delivery workflow and lead-origin-aware commission snapshots.
 -- Existing project, payment, payout and audit records are preserved.
 
+alter table public.payouts add column if not exists voided_at timestamptz,
+  add column if not exists void_reason text;
+
 alter table public.projects
   alter column salesperson_id drop not null,
   add column if not exists lead_origin text not null default 'salesperson',
@@ -315,15 +318,15 @@ with current_profile as (
     case when cp.role='artist' and p.artist_id=(select auth.uid()) then coalesce(cv.artist_pct,0)
          when cp.role='salesperson' and p.lead_origin='salesperson' and p.salesperson_id=(select auth.uid()) then coalesce(cv.salesperson_pct,0)
          else 0 end as commission_pct,
-    least(coalesce(sum(pay.amount) filter(where pay.voided_at is null),0),p.value) as received_amount,
-    coalesce(sum(po.amount) filter(where po.status='paid' and coalesce(po.voided_at is null,true)),0) as paid_amount
+    coalesce(receipts.received_amount,0) as received_amount,
+    coalesce(paid_rows.paid_amount,0) as paid_amount
   from public.projects p cross join current_profile cp
   left join lateral (select c.artist_pct,c.salesperson_pct from public.commission_versions c where c.project_id=p.id order by c.version desc,c.created_at desc limit 1) cv on true
-  left join public.client_payments pay on pay.project_id=p.id
-  left join public.payouts po on po.project_id=p.id and po.payee_id=(select auth.uid())
+  left join lateral (select least(coalesce(sum(pay.amount),0),p.value) as received_amount from public.client_payments pay where pay.project_id=p.id and pay.voided_at is null) receipts on true
+  left join lateral (select coalesce(sum(po.amount),0) as paid_amount from public.payouts po where po.project_id=p.id and po.payee_id=(select auth.uid()) and po.status='paid' and po.voided_at is null) paid_rows on true
   where (cp.role='artist' and p.artist_id=(select auth.uid()))
      or (cp.role='salesperson' and p.lead_origin='salesperson' and p.salesperson_id=(select auth.uid()))
-  group by p.id,p.project_name,p.currency,p.value,p.approved_at,cp.role,cv.artist_pct,cv.salesperson_pct
+  group by p.id,p.project_name,p.currency,p.value,p.approved_at,cp.role,cv.artist_pct,cv.salesperson_pct,receipts.received_amount,paid_rows.paid_amount
 )
 select r.id,r.project_name,r.currency,
   round((r.value*r.commission_pct/100)::numeric,2),
