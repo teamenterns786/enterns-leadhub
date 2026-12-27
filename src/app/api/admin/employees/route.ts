@@ -118,24 +118,28 @@ export async function DELETE(request: NextRequest) {
     const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,employee_id").eq("id", id).maybeSingle();
     if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
     if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be permanently deleted here." }, { status: 403 });
+    const checkRef = async (label: string, query: PromiseLike<any>) => {
+      const result = await query;
+      return { label, count: result.count || 0, error: result.error?.message || null };
+    };
     const refs = await Promise.all([
-      ["audit logs", gate.admin.from("audit_logs").select("id",{count:"exact",head:true}).or("actor_id.eq."+id+",entity_id.eq."+id)],
-      ["leads", gate.admin.from("leads").select("id",{count:"exact",head:true}).or("created_by.eq."+id+",original_creator_id.eq."+id+",assigned_to.eq."+id)],
-      ["projects", gate.admin.from("projects").select("id",{count:"exact",head:true}).or("artist_id.eq."+id+",salesperson_id.eq."+id+",source_salesperson_id.eq."+id+",completion_reviewed_by.eq."+id)],
-      ["follow-ups", gate.admin.from("follow_ups").select("id",{count:"exact",head:true}).eq("owner_id",id)],
-      ["payments", gate.admin.from("client_payments").select("id",{count:"exact",head:true}).eq("created_by",id)],
-      ["payouts", gate.admin.from("payouts").select("id",{count:"exact",head:true}).or("payee_id.eq."+id+",created_by.eq."+id)],
-      ["team membership", gate.admin.from("team_members").select("team_id",{count:"exact",head:true}).eq("user_id",id)],
-      ["team messages", gate.admin.from("team_messages").select("id",{count:"exact",head:true}).eq("sender_id",id)],
-      ["notifications", gate.admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",id)],
-      ["project updates", gate.admin.from("project_daily_updates").select("id",{count:"exact",head:true}).eq("author_id",id)],
-      ["lead activity", gate.admin.from("lead_activities").select("id",{count:"exact",head:true}).eq("actor_id",id)],
-      ["project history", gate.admin.from("project_updates").select("id",{count:"exact",head:true}).eq("author_id",id)],
-      ["commission history", gate.admin.from("commission_versions").select("id",{count:"exact",head:true}).eq("created_by",id)],
-      ["commission settings", gate.admin.from("commission_settings").select("id",{count:"exact",head:true}).eq("updated_by",id)],
-      ["created teams", gate.admin.from("teams").select("id",{count:"exact",head:true}).eq("created_by",id)]
-    ] as const);
-    const blocked = refs.filter((entry) => entry[1].error || (entry[1].count || 0) > 0).map((entry) => entry[1].error ? entry[0] + " (verification failed)" : entry[0]);
+      checkRef("audit logs", gate.admin.from("audit_logs").select("id",{count:"exact",head:true}).or("actor_id.eq."+id+",entity_id.eq."+id)),
+      checkRef("leads", gate.admin.from("leads").select("id",{count:"exact",head:true}).or("created_by.eq."+id+",original_creator_id.eq."+id+",assigned_to.eq."+id)),
+      checkRef("projects", gate.admin.from("projects").select("id",{count:"exact",head:true}).or("artist_id.eq."+id+",salesperson_id.eq."+id+",source_salesperson_id.eq."+id+",completion_reviewed_by.eq."+id)),
+      checkRef("follow-ups", gate.admin.from("follow_ups").select("id",{count:"exact",head:true}).eq("owner_id",id)),
+      checkRef("payments", gate.admin.from("client_payments").select("id",{count:"exact",head:true}).eq("created_by",id)),
+      checkRef("payouts", gate.admin.from("payouts").select("id",{count:"exact",head:true}).or("payee_id.eq."+id+",created_by.eq."+id)),
+      checkRef("team membership", gate.admin.from("team_members").select("team_id",{count:"exact",head:true}).eq("user_id",id)),
+      checkRef("team messages", gate.admin.from("team_messages").select("id",{count:"exact",head:true}).eq("sender_id",id)),
+      checkRef("notifications", gate.admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",id)),
+      checkRef("project daily updates", gate.admin.from("project_daily_updates").select("id",{count:"exact",head:true}).eq("author_id",id)),
+      checkRef("lead activity", gate.admin.from("lead_activities").select("id",{count:"exact",head:true}).eq("actor_id",id)),
+      checkRef("project history", gate.admin.from("project_updates").select("id",{count:"exact",head:true}).eq("author_id",id)),
+      checkRef("commission history", gate.admin.from("commission_versions").select("id",{count:"exact",head:true}).eq("created_by",id)),
+      checkRef("commission settings", gate.admin.from("commission_settings").select("id",{count:"exact",head:true}).eq("updated_by",id)),
+      checkRef("created teams", gate.admin.from("teams").select("id",{count:"exact",head:true}).eq("created_by",id))
+    ]);
+    const blocked = refs.filter((entry) => entry.error || entry.count > 0).map((entry) => entry.error ? entry.label + " (verification failed)" : entry.label);
     if (blocked.length) return NextResponse.json({ error: "Cannot permanently delete this employee because linked history exists: " + blocked.join(", ") + ". The account remains archived and inaccessible; historical records are preserved." }, { status: 409 });
     const { error: privateError } = await gate.admin.from("profile_private").delete().eq("user_id",id);
     if (privateError) return NextResponse.json({ error: privateError.message }, { status: 409 });
