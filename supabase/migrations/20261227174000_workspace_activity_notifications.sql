@@ -319,3 +319,41 @@ drop trigger if exists notify_followup_completion on public.follow_ups;
 create trigger notify_followup_completion
 after update of completed_at on public.follow_ups
 for each row execute function private.notify_followup_completion();
+
+create or replace function private.notify_project_assignment_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+begin
+  if new.salesperson_id is distinct from old.salesperson_id and new.salesperson_id is not null
+     and new.salesperson_id is distinct from v_actor then
+    perform private.create_user_notification(
+      new.salesperson_id,
+      'Project assigned to you',
+      coalesce(new.project_name, 'A project') || ' has been assigned to you as salesperson.',
+      '/'
+    );
+  end if;
+
+  if new.artist_id is distinct from old.artist_id and new.artist_id is not null
+     and new.artist_id is distinct from v_actor then
+    perform private.create_user_notification(
+      new.artist_id,
+      'New project assignment',
+      coalesce(new.project_name, 'A project') || ' has been assigned to you for delivery.',
+      '/'
+    );
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_project_assignment_changes() from public, anon, authenticated;
+drop trigger if exists notify_project_assignment_changes on public.projects;
+create trigger notify_project_assignment_changes
+after update of salesperson_id, artist_id on public.projects
+for each row execute function private.notify_project_assignment_changes();
