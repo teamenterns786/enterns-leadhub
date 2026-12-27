@@ -204,11 +204,11 @@ function FinancePanel({role,profile}:{role:Role;profile:Profile}){
  const openInvoice=async(path:string)=>{
   if(!supabase)return;
   const popup=window.open("about:blank","_blank");
-  if(popup)popup.opener=null;
+  if(!popup){setError("Allow pop-ups to open the invoice securely.");return;}
+  popup.opener=null;
   const {data,error}=await supabase.storage.from("payout-invoices").createSignedUrl(path,60);
   if(error){setError(error.message);popup?.close();return;}
-  if(popup)popup.location.href=data.signedUrl;
-  else window.location.assign(data.signedUrl);
+  popup.location.href=data.signedUrl;
  };
  if(role!=="admin"){
   const total=(key:string)=>myCommissions.reduce((n,x)=>n+Number(x[key]||0),0);
@@ -219,7 +219,7 @@ function FinancePanel({role,profile}:{role:Role;profile:Profile}){
     <h3 style={{marginTop:24}}>Commission by project</h3>
     {!myCommissions.length?<div className="empty-state">No commission records are available yet.</div>:<div className="table-scroll"><table><thead><tr><th>Project</th><th>Earned</th><th>Payable</th><th>Received</th><th>Due</th></tr></thead><tbody>{myCommissions.map(x=><tr key={x.project_id}><td>{x.project_name}</td><td>{money(x.earned,x.currency||"USD")}</td><td>{money(x.payable,x.currency||"USD")}</td><td>{money(x.paid,x.currency||"USD")}</td><td>{money(x.due,x.currency||"USD")}</td></tr>)}</tbody></table></div>}
     <h3 style={{marginTop:24}}>Payment history</h3>
-    {!myPayouts.length?<div className="empty-state">No payouts have been recorded for your account.</div>:<div className="table-scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Invoice</th></tr></thead><tbody>{myPayouts.map(x=><tr key={x.id}><td>{date(x.paid_on)}</td><td>{money(x.amount)}</td><td>{x.method||"—"}</td><td>{x.reference||"—"}</td><td>{x.status}</td><td>{x.invoice_path?<button className="text-button" type="button" onClick={()=>openInvoice(x.invoice_path)}>Open invoice</button>:"—"}</td></tr>)}</tbody></table></div>}
+    {!myPayouts.length?<div className="empty-state">No payouts have been recorded for your account.</div>:<div className="table-scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Invoice</th></tr></thead><tbody>{myPayouts.map(x=><tr key={x.id}><td>{date(x.paid_on)}</td><td>{money(x.amount)}</td><td>{x.method||"—"}</td><td>{x.reference||"—"}</td><td>{x.status}</td><td>{x.invoice_path?<button className="primary small" type="button" onClick={()=>openInvoice(x.invoice_path)}>Open invoice</button>:"—"}</td></tr>)}</tbody></table></div>}
    </>}
   </section>;
  }
