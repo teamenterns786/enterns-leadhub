@@ -149,7 +149,7 @@ function LeaderboardPlaceholder({role,profile}:{role:Role;profile:Profile}){
    return {...person,leadCount:personLeads.length,converted,projectCount:personProjects.length,completed,completion,score};
   }).filter(x=>x.leadCount||x.projectCount).sort((a,b)=>b.score-a.score||b.completed-a.completed||b.converted-a.converted);
   setPeople(metrics);setBusy(false);
- })();return()=>{alive=false}},[period,role]);
+ })();return()=>{alive=false}},[period,role,profile.id]);
  const visible=role==="admin"?people:people.filter(p=>p.role===role);
  return <section className="panel">
   <div className="panel-head"><div><div className="eyebrow">TEAM PERFORMANCE</div><h2>Leaderboard</h2><p className="muted">Rankings use recorded lead conversions and project delivery only. No private financial data is included.</p></div>
