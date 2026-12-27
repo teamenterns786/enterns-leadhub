@@ -326,7 +326,7 @@ create or replace function public.update_project_delivery(
  p_salesperson_id uuid default null,p_artist_id uuid default null,p_status text default null,
  p_progress integer default null,p_description text default null
 ) returns void language plpgsql security definer set search_path=''
-as $
+as $function$
 declare v_project public.projects%rowtype;
 begin
  if not private.is_admin() then raise exception 'Admin access required for project configuration' using errcode='42501'; end if;
@@ -349,7 +349,7 @@ begin
  insert into public.audit_logs(actor_id,action,entity_type,entity_id,detail)
  values(auth.uid(),'project.configuration_updated','project',p_project_id,jsonb_build_object('project_name',p_project_name,'value',p_value,'deadline',p_deadline));
 end;
-$;
+$function$;
 revoke all on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) from public,anon;
 grant execute on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) to authenticated;
 
