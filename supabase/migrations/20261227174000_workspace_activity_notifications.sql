@@ -243,6 +243,15 @@ begin
     if new.assigned_to is distinct from old.assigned_to and new.assigned_to is not null then
       perform private.create_user_notification(new.assigned_to, 'Lead assigned to you',
         coalesce(new.company_name, 'A lead') || ' has been assigned to you.', '/');
+      if coalesce(v_actor_role, '') <> 'admin' then
+        for v_user_id in
+          select p.id from public.profiles p
+          where p.role = 'admin' and p.status = 'active' and p.id is distinct from v_actor
+        loop
+          perform private.create_user_notification(v_user_id, 'Lead assignment changed',
+            coalesce(new.company_name, 'A lead') || ' was reassigned by an employee.', '/');
+        end loop;
+      end if;
     end if;
 
     if new.status is distinct from old.status then
@@ -422,8 +431,6 @@ begin
     select distinct recipients.user_id
     from (
       select p.salesperson_id as user_id from public.projects p where p.id = new.project_id and p.salesperson_id is not null
-      union
-      select p.artist_id as user_id from public.projects p where p.id = new.project_id and p.artist_id is not null
       union
       select p.id from public.profiles p where p.role = 'admin' and p.status = 'active' and coalesce(v_actor_role, '') <> 'admin'
     ) recipients
