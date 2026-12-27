@@ -206,3 +206,116 @@ drop trigger if exists notify_project_update_recipients on public.project_update
 create trigger notify_project_update_recipients
 after insert on public.project_updates
 for each row execute function private.notify_project_update_recipients();
+
+-- Publish notification inserts so signed-in clients can receive live alerts.
+alter publication supabase_realtime add table public.notifications;
+
+create or replace function private.notify_lead_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_user_id uuid;
+  v_event text;
+begin
+  select p.role into v_actor_role from public.profiles p where p.id = v_actor;
+  if tg_op = 'INSERT' then
+    v_event := 'New lead created';
+    for v_user_id in
+      select distinct recipients.user_id
+      from (
+        select new.assigned_to as user_id where new.assigned_to is not null
+        union
+        select p.id from public.profiles p
+        where p.role = 'admin' and p.status = 'active' and coalesce(v_actor_role, '') <> 'admin'
+      ) recipients
+      where recipients.user_id is not null and recipients.user_id is distinct from v_actor
+    loop
+      perform private.create_user_notification(v_user_id, v_event,
+        coalesce(new.company_name, 'A new lead') || ' was added to the lead pipeline.', '/');
+    end loop;
+  else
+    if new.assigned_to is distinct from old.assigned_to and new.assigned_to is not null then
+      perform private.create_user_notification(new.assigned_to, 'Lead assigned to you',
+        coalesce(new.company_name, 'A lead') || ' has been assigned to you.', '/');
+    end if;
+
+    if new.status is distinct from old.status then
+      for v_user_id in
+        select distinct recipients.user_id
+        from (
+          select new.assigned_to as user_id where new.assigned_to is not null
+          union
+          select new.created_by as user_id where new.created_by is not null
+          union
+          select new.original_creator_id as user_id where new.original_creator_id is not null
+          union
+          select p.id from public.profiles p
+          where p.role = 'admin' and p.status = 'active' and coalesce(v_actor_role, '') <> 'admin'
+        ) recipients
+        where recipients.user_id is not null and recipients.user_id is distinct from v_actor
+      loop
+        perform private.create_user_notification(v_user_id, 'Lead status changed',
+          coalesce(new.company_name, 'A lead') || ' status changed to ' || coalesce(new.status, 'updated') || '.', '/');
+      end loop;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_lead_changes() from public, anon, authenticated;
+drop trigger if exists notify_lead_changes on public.leads;
+create trigger notify_lead_changes
+after insert or update of assigned_to, status on public.leads
+for each row execute function private.notify_lead_changes();
+
+create or replace function private.notify_followup_completion()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_lead_name text;
+  v_user_id uuid;
+begin
+  if new.completed_at is not distinct from old.completed_at then
+    return new;
+  end if;
+
+  select p.role into v_actor_role from public.profiles p where p.id = v_actor;
+  select l.company_name into v_lead_name from public.leads l where l.id = new.lead_id;
+
+  for v_user_id in
+    select distinct recipients.user_id
+    from (
+      select new.owner_id as user_id where new.owner_id is not null
+      union
+      select p.id from public.profiles p
+      where p.role = 'admin' and p.status = 'active' and coalesce(v_actor_role, '') <> 'admin'
+    ) recipients
+    where recipients.user_id is not null and recipients.user_id is distinct from v_actor
+  loop
+    perform private.create_user_notification(
+      v_user_id,
+      case when new.completed_at is null then 'Follow-up reopened' else 'Follow-up completed' end,
+      'Follow-up for ' || coalesce(v_lead_name, 'a lead') || case when new.completed_at is null then ' was reopened.' else ' was marked complete.' end,
+      '/'
+    );
+  end loop;
+  return new;
+end;
+$$;
+
+revoke all on function private.notify_followup_completion() from public, anon, authenticated;
+drop trigger if exists notify_followup_completion on public.follow_ups;
+create trigger notify_followup_completion
+after update of completed_at on public.follow_ups
+for each row execute function private.notify_followup_completion();
