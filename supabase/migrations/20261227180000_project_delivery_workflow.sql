@@ -320,18 +320,23 @@ create or replace function public.update_project_delivery(
  p_progress integer default null,p_description text default null
 ) returns void language plpgsql security definer set search_path=''
 as $function$
-declare v_project public.projects%rowtype;
+declare v_project public.projects%rowtype; v_role text;
 begin
- if not private.is_admin() then raise exception 'Admin access required for project configuration' using errcode='42501'; end if;
+ select role into v_role from public.profiles where id=auth.uid() and status='active';
  select * into v_project from public.projects where id=p_project_id for update;
  if not found then raise exception 'Project not found' using errcode='P0002'; end if;
+ if v_role='artist' and v_project.artist_id=auth.uid() then
+   perform public.submit_project_daily_update(p_project_id,coalesce(p_status,v_project.status),coalesce(p_progress,v_project.progress),coalesce(nullif(btrim(p_description),''),'Daily progress update'),null,null,null);
+   return;
+ end if;
+ if v_role is distinct from 'admin' then raise exception 'Admin access required for project configuration' using errcode='42501'; end if;
  if p_project_name is not null and length(btrim(p_project_name))=0 then raise exception 'Project name cannot be empty' using errcode='22023'; end if;
  if p_value is not null and p_value<0 then raise exception 'Project value cannot be negative' using errcode='22023'; end if;
  if p_value is not null and p_value is distinct from v_project.value and (exists(select 1 from public.client_payments where project_id=p_project_id and voided_at is null) or exists(select 1 from public.payouts where project_id=p_project_id and status='paid' and voided_at is null)) then raise exception 'Project value is locked after client receipts or employee payouts.' using errcode='55000'; end if;
  if p_progress is not null and (p_progress<0 or p_progress>100) then raise exception 'Progress must be between 0 and 100' using errcode='22023'; end if;
  if p_status is not null and p_status not in ('awaiting_assignment','assigned','requirements_reviewing','in_progress','awaiting_feedback','revision','cancelled') then raise exception 'Invalid project status' using errcode='22023'; end if;
  if p_salesperson_id is not null and not exists(select 1 from public.profiles where id=p_salesperson_id and status='active' and role='salesperson') then raise exception 'Invalid active salesperson' using errcode='22023'; end if;
- if p_artist_id is not null then raise exception 'Use admin_assign_project to assign an Artist and capture commission rules' using errcode='22023'; end if;
+ if p_artist_id is not null and not exists(select 1 from public.profiles where id=p_artist_id and status='active' and role='artist') then raise exception 'Invalid active Artist' using errcode='22023'; end if;
  update public.projects set
   project_name=coalesce(nullif(btrim(p_project_name),''),project_name),
   requirements=coalesce(p_requirements,requirements),
@@ -340,6 +345,7 @@ begin
   status=coalesce(p_status,status),progress=coalesce(p_progress,progress),
   description=coalesce(p_description,description),updated_at=now()
  where id=p_project_id;
+ if p_artist_id is not null and p_artist_id is distinct from v_project.artist_id then perform public.admin_assign_project(p_project_id,p_artist_id); end if;
  insert into public.audit_logs(actor_id,action,entity_type,entity_id,detail)
  values(auth.uid(),'project.configuration_updated','project',p_project_id,jsonb_build_object('project_name',p_project_name,'value',p_value,'deadline',p_deadline));
 end;
