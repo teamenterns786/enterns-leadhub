@@ -167,3 +167,29 @@
 @media(max-width:700px){.chat-messages{min-height:300px;max-height:calc(100dvh - 330px);padding:13px 10px}.chat-message{max-width:90%}}
 
 .nav-unread{margin-left:auto;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:inline-grid;place-items:center;background:#d94f3d;color:#fff;font-size:10px;font-weight:800}.bell-button{position:relative}.bell-unread{position:absolute;right:5px;top:5px;width:7px;height:7px;border:1px solid var(--card);border-radius:50%;background:#df5141}.notification-toast{position:sticky;top:8px;z-index:12;box-shadow:0 8px 24px #0002}.notification-toast span{flex:1;min-width:0}
+
+
+/* High-contrast native date and time controls across the workspace. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"]{
+  color-scheme:light;
+  background:#30190F !important;
+  color:#F0E8D3 !important;
+  border:1px solid #765744 !important;
+  border-radius:8px;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator{
+  filter:invert(1) brightness(1.35);
+  opacity:1;
+  cursor:pointer;
+}
+input[type="date"]:focus,
+input[type="datetime-local"]:focus,
+input[type="time"]:focus{
+  outline:2px solid rgba(232,78,50,.55);
+  outline-offset:1px;
+  border-color:#E84E32 !important;
+}
