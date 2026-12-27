@@ -72,13 +72,17 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const id = String(body.id || "");
     const status = String(body.status || "");
-    if (!id || !["active","frozen","deleted"].includes(status)) return NextResponse.json({ error: "Valid employee and status are required." }, { status: 400 });
+    const role = body.role == null ? null : String(body.role);
+    if (!id || (status && !["active","frozen","deleted"].includes(status)) || (role && !["salesperson","artist","hr"].includes(role)) || (!status && !role)) return NextResponse.json({ error: "Valid employee, status or role are required." }, { status: 400 });
     if (id === gate.actorId) return NextResponse.json({ error: "You cannot freeze or delete your own admin account." }, { status: 400 });
     const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,status,employee_management_state").eq("id", id).maybeSingle();
     if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
     if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be changed from employee management." }, { status: 403 });
-    if (target.employee_management_state === "deleted" && status !== "deleted") {
-      return NextResponse.json({ error: "Deleted employee accounts cannot be reactivated." }, { status: 409 });
+    if (role) {
+      const { error: roleError } = await gate.admin.from("profiles").update({ role }).eq("id", id);
+      if (roleError) return NextResponse.json({ error: roleError.message }, { status: 400 });
+      await gate.admin.from("audit_logs").insert({ actor_id: gate.actorId, action: "employee.role_changed", entity_type: "profile", entity_id: id, detail: { previous_role: target.role, role } });
+      if (!status) return NextResponse.json({ status: "ok", role });
     }
     const { error: authStatusError } = await gate.admin.auth.admin.updateUserById(id, { ban_duration: status === "active" ? "none" : "876000h" });
     if (authStatusError) return NextResponse.json({ error: authStatusError.message }, { status: 502 });
@@ -96,9 +100,47 @@ export async function PATCH(request: NextRequest) {
       }
       return NextResponse.json({ error: profileError.message }, { status: 400 });
     }
-    await gate.admin.from("audit_logs").insert({ actor_id: gate.actorId, action: `employee.${status}`, entity_type: "profile", entity_id: id, detail: { previous_status: target.status, status } });
+    await gate.admin.from("audit_logs").insert({ actor_id: gate.actorId, action: `employee.${status === "active" && target.employee_management_state === "deleted" ? "restored" : status}`, entity_type: "profile", entity_id: id, detail: { previous_status: target.status, status } });
     return NextResponse.json({ status: "ok" });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Employee update failed." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const gate = await requireAdmin(request); if ("error" in gate) return gate.error;
+    const body = await request.json();
+    const id = String(body.id || "");
+    const confirmation = String(body.confirmation || "");
+    if (!id || confirmation !== "PERMANENTLY DELETE") return NextResponse.json({ error: "Type PERMANENTLY DELETE to confirm this action." }, { status: 400 });
+    if (id === gate.actorId) return NextResponse.json({ error: "You cannot delete your own account." }, { status: 400 });
+    const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,employee_id").eq("id", id).maybeSingle();
+    if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
+    if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be permanently deleted here." }, { status: 403 });
+    const refs = await Promise.all([
+      ["audit logs", gate.admin.from("audit_logs").select("id",{count:"exact",head:true}).or("actor_id.eq."+id+",entity_id.eq."+id)],
+      ["leads", gate.admin.from("leads").select("id",{count:"exact",head:true}).or("created_by.eq."+id+",original_creator_id.eq."+id+",assigned_to.eq."+id)],
+      ["projects", gate.admin.from("projects").select("id",{count:"exact",head:true}).or("artist_id.eq."+id+",salesperson_id.eq."+id+",source_salesperson_id.eq."+id+",completion_reviewed_by.eq."+id)],
+      ["follow-ups", gate.admin.from("follow_ups").select("id",{count:"exact",head:true}).eq("owner_id",id)],
+      ["payments", gate.admin.from("client_payments").select("id",{count:"exact",head:true}).eq("created_by",id)],
+      ["payouts", gate.admin.from("payouts").select("id",{count:"exact",head:true}).or("payee_id.eq."+id+",created_by.eq."+id)],
+      ["team membership", gate.admin.from("team_members").select("team_id",{count:"exact",head:true}).eq("user_id",id)],
+      ["team messages", gate.admin.from("team_messages").select("id",{count:"exact",head:true}).eq("sender_id",id)],
+      ["notifications", gate.admin.from("notifications").select("id",{count:"exact",head:true}).eq("user_id",id)],
+      ["project updates", gate.admin.from("project_daily_updates").select("id",{count:"exact",head:true}).eq("author_id",id)],
+      ["lead activity", gate.admin.from("lead_activities").select("id",{count:"exact",head:true}).eq("actor_id",id)]
+    ] as const);
+    const blocked = refs.filter((entry) => entry[1].error || (entry[1].count || 0) > 0).map((entry) => entry[1].error ? entry[0] + " (verification failed)" : entry[0]);
+    if (blocked.length) return NextResponse.json({ error: "Cannot permanently delete this employee because linked history exists: " + blocked.join(", ") + ". The account remains archived and inaccessible; historical records are preserved." }, { status: 409 });
+    const { error: privateError } = await gate.admin.from("profile_private").delete().eq("user_id",id);
+    if (privateError) return NextResponse.json({ error: privateError.message }, { status: 409 });
+    const { error: publicError } = await gate.admin.from("profile_public").delete().eq("user_id",id);
+    if (publicError) return NextResponse.json({ error: publicError.message }, { status: 409 });
+    const { error: authDeleteError } = await gate.admin.auth.admin.deleteUser(id);
+    if (authDeleteError) return NextResponse.json({ error: authDeleteError.message }, { status: 409 });
+    return NextResponse.json({ status: "permanently_deleted", employee_id: target.employee_id });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Permanent deletion failed." }, { status: 500 });
   }
 }
