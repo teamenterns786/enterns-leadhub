@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const temporaryPassword = randomBytes(24).toString("base64url").slice(0, 24) + "aA7!";
     const { error: passwordError } = await admin.auth.admin.updateUserById(id, { password: temporaryPassword });
     if (passwordError) return NextResponse.json({ error: passwordError.message }, { status: 400 });
-    const { error: profileError } = await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+    const { error: profileError } = await admin.from("profiles").update({ must_change_password: true, password_changed_at: new Date().toISOString() }).eq("id", id);
     if (profileError) return NextResponse.json({ error: "Password reset, but the password-change flag could not be saved. Contact support." }, { status: 500 });
     await admin.from("audit_logs").insert({ actor_id: user.id, action: "employee.password_reset", entity_type: "profile", entity_id: id, detail: { employee_id: target.employee_id } });
     return NextResponse.json({ temporary_password: temporaryPassword, employee_id: target.employee_id });
