@@ -9,7 +9,7 @@ begin
   if not private.is_admin() then raise exception 'Admin access required' using errcode='42501'; end if;
   if p_default_artist_pct<0 or p_default_artist_pct>100 or p_default_salesperson_pct<0 or p_default_salesperson_pct>100
     or p_default_artist_pct+p_default_salesperson_pct>100 then
-    raise exception 'Commission percentages must be valid and total no more than 100%' using errcode='22023';
+    raise exception 'Commission percentages must be valid and total no more than 100%%' using errcode='22023';
   end if;
   insert into public.commission_settings(id,default_artist_pct,default_salesperson_pct,updated_by,updated_at)
   values(true,p_default_artist_pct,p_default_salesperson_pct,auth.uid(),now())
