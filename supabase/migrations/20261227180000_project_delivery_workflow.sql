@@ -348,7 +348,7 @@ grant execute on function public.update_project_delivery(uuid,text,text,numeric,
 
 create or replace function private.notify_project_daily_update()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $function$
 declare v_user_id uuid; v_project_name text;
 begin
   select project_name into v_project_name from public.projects where id=new.project_id;
@@ -368,7 +368,7 @@ begin
   end loop;
   return new;
 end;
-$;
+$function$;
 drop trigger if exists notify_project_daily_update on public.project_daily_updates;
 create trigger notify_project_daily_update after insert on public.project_daily_updates
 for each row execute function private.notify_project_daily_update();
