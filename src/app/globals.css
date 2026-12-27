@@ -226,3 +226,7 @@ input[type="time"]:focus{
 .settings-panel .project-facts{background:#3A2419;color:#F0E8D3;border-color:#654632}
 .settings-panel .project-facts small{color:#C7B7A2}
 .employee-actions .employee-footnote{max-width:150px}
+
+.employee-role-select{min-width:112px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px}
+.employee-role-select:disabled{opacity:.6;cursor:wait}
+.employee-actions{align-items:center;flex-wrap:wrap}
