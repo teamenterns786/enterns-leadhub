@@ -109,7 +109,7 @@ declare
 begin
   if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
   select role into v_role from public.profiles where id=v_actor and status='active';
-  if v_role not in ('admin','salesperson') then raise exception 'Not permitted to convert leads' using errcode='42501'; end if;
+  if v_role is null or v_role not in ('admin','salesperson') then raise exception 'Not permitted to convert leads' using errcode='42501'; end if;
   if p_project_name is null or length(btrim(p_project_name))=0 then raise exception 'Project name is required' using errcode='22023'; end if;
   if p_project_value is null or p_project_value<0 then raise exception 'Project value must be zero or greater' using errcode='22023'; end if;
 
@@ -247,7 +247,7 @@ as $$
 declare v_actor uuid:=auth.uid(); v_project public.projects%rowtype; v_role text; v_update_id uuid; v_admin_id uuid;
 begin
   select role into v_role from public.profiles where id=v_actor and status='active';
-  if v_role<>'artist' then raise exception 'Only an active assigned Artist can submit project progress' using errcode='42501'; end if;
+  if v_role is distinct from 'artist' then raise exception 'Only an active assigned Artist can submit project progress' using errcode='42501'; end if;
   select * into v_project from public.projects where id=p_project_id for update;
   if not found or v_project.artist_id is distinct from v_actor then raise exception 'This project is not assigned to your account' using errcode='42501'; end if;
   if v_project.approved_at is not null or v_project.completion_submitted_at is not null then raise exception 'This project is awaiting Admin review or is already approved; progress is locked.' using errcode='55000'; end if;
