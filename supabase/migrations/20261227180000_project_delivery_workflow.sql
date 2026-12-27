@@ -327,8 +327,9 @@ begin
  if not found then raise exception 'Project not found' using errcode='P0002'; end if;
  if p_project_name is not null and length(btrim(p_project_name))=0 then raise exception 'Project name cannot be empty' using errcode='22023'; end if;
  if p_value is not null and p_value<0 then raise exception 'Project value cannot be negative' using errcode='22023'; end if;
+ if p_value is not null and p_value is distinct from v_project.value and (exists(select 1 from public.client_payments where project_id=p_project_id and voided_at is null) or exists(select 1 from public.payouts where project_id=p_project_id and status='paid' and voided_at is null)) then raise exception 'Project value is locked after client receipts or employee payouts.' using errcode='55000'; end if;
  if p_progress is not null and (p_progress<0 or p_progress>100) then raise exception 'Progress must be between 0 and 100' using errcode='22023'; end if;
- if p_status is not null and p_status not in ('awaiting_assignment','assigned','requirements_reviewing','in_progress','awaiting_feedback','revision','completed','cancelled') then raise exception 'Invalid project status' using errcode='22023'; end if;
+ if p_status is not null and p_status not in ('awaiting_assignment','assigned','requirements_reviewing','in_progress','awaiting_feedback','revision','cancelled') then raise exception 'Invalid project status' using errcode='22023'; end if;
  if p_salesperson_id is not null and not exists(select 1 from public.profiles where id=p_salesperson_id and status='active' and role='salesperson') then raise exception 'Invalid active salesperson' using errcode='22023'; end if;
  if p_artist_id is not null then raise exception 'Use admin_assign_project to assign an Artist and capture commission rules' using errcode='22023'; end if;
  update public.projects set
