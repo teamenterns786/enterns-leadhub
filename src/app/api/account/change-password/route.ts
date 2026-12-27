@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     if (!url || !anon || !service) {
       return NextResponse.json({ error: "Server auth configuration is incomplete." }, { status: 500 });
     }
-    const token = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
