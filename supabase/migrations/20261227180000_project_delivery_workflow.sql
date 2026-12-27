@@ -38,6 +38,18 @@ create table if not exists public.commission_settings (
 );
 insert into public.commission_settings(id,default_artist_pct,default_salesperson_pct)
 values(true,50,20) on conflict(id) do nothing;
+
+-- Preserve historical assigned projects by creating a first commission snapshot.
+insert into public.commission_versions(project_id,version,artist_pct,salesperson_pct,company_pct,reason,created_by)
+select p.id,1,cs.default_artist_pct,
+  case when p.lead_origin='salesperson' and p.salesperson_id is not null then cs.default_salesperson_pct else 0 end,
+  100-cs.default_artist_pct-case when p.lead_origin='salesperson' and p.salesperson_id is not null then cs.default_salesperson_pct else 0 end,
+  'Initial commission snapshot migrated from company defaults',
+  (select id from public.profiles where role='admin' and status='active' order by created_at limit 1)
+from public.projects p cross join public.commission_settings cs
+where p.artist_id is not null and cs.id=true
+  and not exists(select 1 from public.commission_versions cv where cv.project_id=p.id)
+  and (select id from public.profiles where role='admin' and status='active' order by created_at limit 1) is not null;
 alter table public.commission_settings enable row level security;
 drop policy if exists "commission settings admin only" on public.commission_settings;
 create policy "commission settings admin only" on public.commission_settings
@@ -238,6 +250,7 @@ begin
   if v_role<>'artist' then raise exception 'Only an active assigned Artist can submit project progress' using errcode='42501'; end if;
   select * into v_project from public.projects where id=p_project_id for update;
   if not found or v_project.artist_id is distinct from v_actor then raise exception 'This project is not assigned to your account' using errcode='42501'; end if;
+  if v_project.approved_at is not null or v_project.completion_submitted_at is not null then raise exception 'This project is awaiting Admin review or is already approved; progress is locked.' using errcode='55000'; end if;
   if p_progress is null or p_progress<0 or p_progress>100 then raise exception 'Progress must be between 0 and 100' using errcode='22023'; end if;
   if p_status not in ('requirements_reviewing','in_progress','awaiting_feedback','revision','completed') then raise exception 'Invalid project status' using errcode='22023'; end if;
   if p_status='completed' and p_progress<>100 then raise exception 'Set progress to 100%% before submitting completion' using errcode='22023'; end if;
@@ -305,6 +318,40 @@ end;
 $$;
 revoke all on function public.admin_review_project_completion(uuid,text,text) from public,anon;
 grant execute on function public.admin_review_project_completion(uuid,text,text) to authenticated;
+
+-- Only Admin can edit project metadata. Artists must use the daily progress RPC.
+create or replace function public.update_project_delivery(
+ p_project_id uuid,p_project_name text default null,p_requirements text default null,
+ p_value numeric default null,p_currency text default null,p_deadline date default null,
+ p_salesperson_id uuid default null,p_artist_id uuid default null,p_status text default null,
+ p_progress integer default null,p_description text default null
+) returns void language plpgsql security definer set search_path=''
+as $
+declare v_project public.projects%rowtype;
+begin
+ if not private.is_admin() then raise exception 'Admin access required for project configuration' using errcode='42501'; end if;
+ select * into v_project from public.projects where id=p_project_id for update;
+ if not found then raise exception 'Project not found' using errcode='P0002'; end if;
+ if p_project_name is not null and length(btrim(p_project_name))=0 then raise exception 'Project name cannot be empty' using errcode='22023'; end if;
+ if p_value is not null and p_value<0 then raise exception 'Project value cannot be negative' using errcode='22023'; end if;
+ if p_progress is not null and (p_progress<0 or p_progress>100) then raise exception 'Progress must be between 0 and 100' using errcode='22023'; end if;
+ if p_status is not null and p_status not in ('awaiting_assignment','assigned','requirements_reviewing','in_progress','awaiting_feedback','revision','completed','cancelled') then raise exception 'Invalid project status' using errcode='22023'; end if;
+ if p_salesperson_id is not null and not exists(select 1 from public.profiles where id=p_salesperson_id and status='active' and role='salesperson') then raise exception 'Invalid active salesperson' using errcode='22023'; end if;
+ if p_artist_id is not null then raise exception 'Use admin_assign_project to assign an Artist and capture commission rules' using errcode='22023'; end if;
+ update public.projects set
+  project_name=coalesce(nullif(btrim(p_project_name),''),project_name),
+  requirements=coalesce(p_requirements,requirements),
+  value=coalesce(p_value,value),currency=coalesce(nullif(p_currency,''),currency),
+  deadline=coalesce(p_deadline,deadline),salesperson_id=coalesce(p_salesperson_id,salesperson_id),
+  status=coalesce(p_status,status),progress=coalesce(p_progress,progress),
+  description=coalesce(p_description,description),updated_at=now()
+ where id=p_project_id;
+ insert into public.audit_logs(actor_id,action,entity_type,entity_id,detail)
+ values(auth.uid(),'project.configuration_updated','project',p_project_id,jsonb_build_object('project_name',p_project_name,'value',p_value,'deadline',p_deadline));
+end;
+$;
+revoke all on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) from public,anon;
+grant execute on function public.update_project_delivery(uuid,text,text,numeric,text,date,uuid,uuid,text,integer,text) to authenticated;
 
 -- Commission becomes payable only after Admin approves delivery and client cash is received.
 create or replace function private.get_my_commission_summary()
