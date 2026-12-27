@@ -118,7 +118,7 @@ export async function DELETE(request: NextRequest) {
     const { data: target, error: targetError } = await gate.admin.from("profiles").select("id,role,employee_id").eq("id", id).maybeSingle();
     if (targetError || !target) return NextResponse.json({ error: targetError?.message || "Employee not found." }, { status: 404 });
     if (target.role === "admin") return NextResponse.json({ error: "Admin accounts cannot be permanently deleted here." }, { status: 403 });
-    const checkRef = async (label: string, query: PromiseLike<any>) => {
+    const checkRef = async (label: string, query: PromiseLike<{ count: number | null; error: { message: string } | null }>) => {
       const result = await query;
       return { label, count: result.count || 0, error: result.error?.message || null };
     };
