@@ -8,7 +8,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.team_id is not null
      and not private.is_admin()
@@ -22,7 +22,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.validate_followup_team() from public, anon, authenticated;
 create trigger validate_followup_team
