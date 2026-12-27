@@ -9,4 +9,6 @@ const key = (
 // The browser client only accepts a publishable/anon key. Never place a
 // Supabase secret or service-role key in a NEXT_PUBLIC_ variable.
 export const supabase =
-  url && key ? createBrowserClient(url, key) : null;
+  url && key
+    ? createBrowserClient(url, key, { cookieOptions: { maxAge: 86400 } })
+    : null;
