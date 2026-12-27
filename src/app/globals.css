@@ -207,3 +207,22 @@ input[type="time"]:focus{
 .project-edit-grid label input,.project-edit-grid label select,.project-edit-grid label textarea{width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--choc)}
 .commission-edit{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#faf6ec)}
 @media(max-width:760px){.finance-workflow-grid{grid-template-columns:1fr}.finance-form{padding:12px}}
+
+/* Admin finance and settings: explicit high-contrast surfaces, independent of OS theme. */
+.finance-page,.settings-panel{background:#30190F!important;color:#F0E8D3!important;border:1px solid #543725}
+.finance-page h2,.finance-page h3,.finance-page b,.finance-page th,.settings-panel h2,.settings-panel h3,.settings-panel b{color:#F0E8D3}
+.finance-page .muted,.finance-page .employee-footnote,.settings-panel .muted,.settings-panel .employee-footnote{color:#C7B7A2!important}
+.finance-page .finance-form,.settings-panel .finance-form{background:#3A2419!important;color:#F0E8D3!important;border-color:#654632}
+.finance-page .finance-form label,.settings-panel .finance-form label{color:#F0E8D3!important}
+.finance-page .finance-form input,.finance-page .finance-form select,.settings-panel .finance-form input,.settings-panel .finance-form select{background:#21130D!important;color:#F0E8D3!important;border:1px solid #765744!important;color-scheme:dark}
+.finance-page .finance-form input::placeholder,.settings-panel .finance-form input::placeholder{color:#B7A28C}
+.finance-page .finance-form select option,.settings-panel .finance-form select option{background:#21130D;color:#F0E8D3}
+.finance-page .stat-card,.finance-page .project-facts,.finance-page .commission-edit{background:#3A2419!important;color:#F0E8D3!important;border-color:#654632}
+.finance-page .stat-label,.finance-page .stat-foot,.finance-page .project-facts small{color:#C7B7A2!important}
+.finance-page table,.finance-page tbody,.finance-page tr{color:#F0E8D3}
+.finance-page th{background:#21130D;color:#E8D7C1}
+.finance-page td{color:#F0E8D3}
+.finance-page .empty-state{color:#D6C6B2}
+.settings-panel .project-facts{background:#3A2419;color:#F0E8D3;border-color:#654632}
+.settings-panel .project-facts small{color:#C7B7A2}
+.employee-actions .employee-footnote{max-width:150px}
