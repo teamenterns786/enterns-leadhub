@@ -112,7 +112,7 @@ begin
   select * into v_project from public.projects where id=p_project_id for update;
   if not found then raise exception 'Project not found' using errcode='P0002'; end if;
   select role into v_payee_role from public.profiles where id=p_payee_id and status='active';
-  if v_payee_role not in ('artist','salesperson') then raise exception 'Payee must be an active Artist or Salesperson' using errcode='22023'; end if;
+  if v_payee_role is null or v_payee_role not in ('artist','salesperson') then raise exception 'Payee must be an active Artist or Salesperson' using errcode='22023'; end if;
   if v_payee_role='artist' and v_project.artist_id is distinct from p_payee_id then raise exception 'This Artist is not assigned to the project' using errcode='22023'; end if;
   if v_payee_role='salesperson' and (v_project.lead_origin<>'salesperson' or v_project.salesperson_id is distinct from p_payee_id) then
     raise exception 'This project has no commission for the selected Salesperson' using errcode='22023';
@@ -178,3 +178,16 @@ begin
   return new;
 end;
 $$;
+
+-- Protect the financial ledgers from direct client-side writes. Corrections go through RPCs.
+drop trigger if exists client_payments_immutable on public.client_payments;
+create trigger client_payments_immutable before update or delete on public.client_payments
+for each row execute function public.prevent_finance_mutation();
+revoke insert,update,delete on public.client_payments from authenticated;
+grant select on public.client_payments to authenticated;
+revoke insert,update,delete on public.payouts from authenticated;
+grant select on public.payouts to authenticated;
+revoke insert,update,delete on public.commission_versions from authenticated;
+grant select on public.commission_versions to authenticated;
+revoke insert,update on public.commission_settings from authenticated;
+grant select on public.commission_settings to authenticated;
